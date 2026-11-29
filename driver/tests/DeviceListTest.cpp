@@ -48,8 +48,26 @@ static void SkipsDuplicateUid()
     CHECK(specs[0].name == "First");
 }
 
+static void CapsDeviceCount()
+{
+    std::string text;
+    for (int i = 0; i < 100; i++) {
+        text += "uid-" + std::to_string(i) + "\tName\t2\t48000\n";
+    }
+    CHECK(ParseDeviceList(text).size() == kMaxDevices);
+}
+
+static void SkipsOverlongFields()
+{
+    const std::string big(kMaxFieldBytes + 1, 'x');
+    CHECK(ParseDeviceList(big + "\tName\t2\t48000\n").empty());
+    CHECK(ParseDeviceList("uid\t" + big + "\t2\t48000\n").empty());
+}
+
 int main()
 {
+    CapsDeviceCount();
+    SkipsOverlongFields();
     RoundTrips();
     EmptyTextIsEmptyList();
     SkipsInvalidLines();

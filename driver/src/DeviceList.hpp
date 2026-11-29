@@ -22,6 +22,11 @@ struct DeviceSpec
     }
 };
 
+// Any local process can write the list, so the driver bounds what it accepts.
+constexpr size_t kMaxDevices = 32;
+constexpr size_t kMaxFieldBytes = 256;
+constexpr size_t kMaxListBytes = kMaxDevices * (2 * kMaxFieldBytes + 16);
+
 inline bool IsSupportedSampleRate(uint32_t rate)
 {
     return rate == 44100 || rate == 48000 || rate == 96000;
@@ -41,7 +46,11 @@ inline std::vector<DeviceSpec> ParseDeviceList(const std::string& text)
         while (std::getline(cols, field, '\t')) {
             fields.push_back(field);
         }
-        if (fields.size() != 4 || fields[0].empty() || fields[1].empty()) {
+        if (result.size() >= kMaxDevices) {
+            break;
+        }
+        if (fields.size() != 4 || fields[0].empty() || fields[1].empty() ||
+            fields[0].size() > kMaxFieldBytes || fields[1].size() > kMaxFieldBytes) {
             continue;
         }
 

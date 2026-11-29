@@ -156,6 +156,10 @@ private:
     // HAL, so they run after this call returns.
     void OnSetDeviceList(CFStringRef value)
     {
+        // Oversized input is ignored outright: nothing is applied or persisted.
+        if (!value || size_t(CFStringGetLength(value)) > kMaxListBytes) {
+            return;
+        }
         auto* specs = new std::vector<DeviceSpec>(ParseDeviceList(ToStdString(value)));
         dispatch_async(queue_, ^{
             Apply(*specs, true);
