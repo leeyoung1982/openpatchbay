@@ -1,0 +1,111 @@
+import CoreAudio
+import Foundation
+
+public struct AudioError: Error, CustomStringConvertible {
+    public let description: String
+    public init(_ description: String) { self.description = description }
+}
+
+func check(_ status: OSStatus, _ what: String) throws {
+    if status != noErr {
+        throw AudioError("\(what) failed (error \(status))")
+    }
+}
+
+public struct AudioDeviceInfo {
+    public let id: AudioObjectID
+    public let uid: String
+    public let name: String
+    public let inputChannels: Int
+    public let outputChannels: Int
+    public let sampleRate: Double
+}
+
+public enum AudioHardware {
+    static func address(
+        _ selector: AudioObjectPropertySelector,
+        _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+    ) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(
+            mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    static func string(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) throws -> String {
+        var addr = address(selector)
+        var ref: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        try check(AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &ref), "reading a device name")
+        return (ref?.takeRetainedValue() as String?) ?? ""
+    }
+
+    static func objectIDs(
+        _ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+        _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+    ) throws -> [AudioObjectID] {
+        var addr = address(selector, scope)
+        var size: UInt32 = 0
+        try check(AudioObjectGetPropertyDataSize(id, &addr, 0, nil, &size), "reading a list size")
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        if ids.isEmpty { return [] }
+        try check(AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &ids), "reading a list")
+        return Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
+    }
+
+    /// Channel count of each buffer the device delivers in one direction.
+    static func bufferChannelCounts(
+        _ id: AudioObjectID, _ scope: AudioObjectPropertyScope
+    ) throws -> [Int] {
+        var addr = address(kAudioDevicePropertyStreamConfiguration, scope)
+        var size: UInt32 = 0
+        try check(AudioObjectGetPropertyDataSize(id, &addr, 0, nil, &size), "reading channel layout size")
+        if size == 0 { return [] }
+        let raw = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        try check(AudioObjectGetPropertyData(id, &addr, 0, nil, &size, raw), "reading channel layout")
+        let list = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return list.map { Int($0.mNumberChannels) }
+    }
+
+    static func sampleRate(_ id: AudioObjectID) throws -> Double {
+        var addr = address(kAudioDevicePropertyNominalSampleRate)
+        var rate: Float64 = 0
+        var size = UInt32(MemoryLayout<Float64>.size)
+        try check(AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &rate), "reading sample rate")
+        return rate
+    }
+
+    static func info(_ id: AudioObjectID) throws -> AudioDeviceInfo {
+        AudioDeviceInfo(
+            id: id,
+            uid: try string(id, kAudioDevicePropertyDeviceUID),
+            name: try string(id, kAudioObjectPropertyName),
+            inputChannels: try bufferChannelCounts(id, kAudioObjectPropertyScopeInput).reduce(0, +),
+            outputChannels: try bufferChannelCounts(id, kAudioObjectPropertyScopeOutput).reduce(0, +),
+            sampleRate: try sampleRate(id))
+    }
+
+    public static func allDevices() throws -> [AudioDeviceInfo] {
+        try objectIDs(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDevices)
+            .compactMap { try? info($0) }
+    }
+
+    public static func device(uid: String) throws -> AudioDeviceInfo? {
+        try allDevices().first { $0.uid == uid }
+    }
+
+    /// Finds a device by exact UID, exact name, or a unique name fragment (case-insensitive).
+    public static func find(_ query: String) throws -> AudioDeviceInfo {
+        let devices = try allDevices()
+        if let exact = devices.first(where: { $0.uid == query }) { return exact }
+        let sameName = devices.filter { $0.name == query }
+        if sameName.count == 1 { return sameName[0] }
+        let matches = devices.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        if matches.count == 1 { return matches[0] }
+        if matches.isEmpty && sameName.isEmpty {
+            throw AudioError("no audio device matches \"\(query)\"")
+        }
+        let names = (sameName.isEmpty ? matches : sameName).map { "\($0.name) [\($0.uid)]" }
+        throw AudioError("\"\(query)\" matches several devices, use the UID: " + names.joined(separator: ", "))
+    }
+}
