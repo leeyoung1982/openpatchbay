@@ -17,5 +17,7 @@ dest="/Library/Audio/Plug-Ins/HAL/Patchbay.driver"
 rm -rf "${dest}"
 cp -R build/driver/Patchbay.driver "${dest}"
 chown -R root:wheel "${dest}"
+# A quarantined bundle is refused by Gatekeeper when the audio service loads it.
+xattr -dr com.apple.quarantine "${dest}"
 launchctl kickstart -k system/com.apple.audio.coreaudiod || killall -9 coreaudiod
 echo "installed: ${dest}"
