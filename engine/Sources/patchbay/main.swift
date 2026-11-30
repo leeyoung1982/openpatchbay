@@ -12,6 +12,7 @@ usage:
   patchbay meter <device> [seconds]                show the input level of a device
   patchbay run [--config PATH]                     create the devices in the config and keep their wiring running
   patchbay example                                 print an example config
+  patchbay apps                                    apps that can be used as a source, by bundle identifier
 """
 
 func fail(_ message: String) -> Never {
@@ -192,6 +193,12 @@ func inUseSelftest(before: [VirtualDevice], spec: VirtualDevice) throws {
     print("in-use: device recreated and removed while a client was reading it")
 }
 
+func apps() throws {
+    for p in try AudioHardware.processes().sorted(by: { $0.bundleID < $1.bundleID }) where !p.bundleID.isEmpty {
+        print("\(p.isPlaying ? "playing" : "       ")  \(p.bundleID)  (pid \(p.pid))")
+    }
+}
+
 func meter(_ args: [String]) throws {
     guard let query = args.first else { fail("meter needs a device") }
     let seconds = args.count > 1 ? (Double(args[1]) ?? 10) : 10
@@ -217,9 +224,12 @@ func syncDevices(_ config: Config) throws {
     let wanted = config.devices.map { device -> VirtualDevice in
         var rate = existing.first { $0.uid == device.uid }?.sampleRate ?? 48000
         for source in device.sources {
-            guard let found = try? AudioHardware.find(source.device) else { continue }
-            if VirtualDevice.supportedSampleRates.contains(Int(found.sampleRate)) {
-                rate = Int(found.sampleRate)
+            // An app plays at the rate of the output device, normally the default one.
+            let found = source.device.map { try? AudioHardware.find($0).sampleRate }
+                ?? (try? AudioHardware.defaultOutputSampleRate())
+            guard let found else { continue }
+            if VirtualDevice.supportedSampleRates.contains(Int(found)) {
+                rate = Int(found)
             }
             break
         }
@@ -252,6 +262,7 @@ func run(_ args: [String]) throws {
     setvbuf(stdout, nil, _IOLBF, 0)
     var routes: [Key: Route] = [:]
     var lastProblem: [Key: String] = [:]
+    var tapped: [Key: [AudioObjectID]] = [:]
     let lock = NSLock()
 
     signal(SIGINT, SIG_IGN)
@@ -288,20 +299,33 @@ func run(_ args: [String]) throws {
             let device = config.devices[key.device]
             let sourceConfig = device.sources[key.source]
             do {
-                let source = try AudioHardware.find(sourceConfig.device)
-                let route = Route(sourceUID: source.uid, destUID: device.uid,
-                                  wires: sourceConfig.wires.map(\.wire))
+                let source: Route.Source
+                let name: String
+                var rate = ""
+                if let query = sourceConfig.device {
+                    let found = try AudioHardware.find(query)
+                    source = .device(uid: found.uid)
+                    name = found.name
+                    rate = " at \(Int(found.sampleRate)) Hz"
+                } else {
+                    let app = sourceConfig.app ?? ""
+                    let processes = try AudioHardware.processObjects(bundleID: app)
+                    if processes.isEmpty { throw AudioError("the app is not running") }
+                    source = .app(name: app, processes: processes, mute: sourceConfig.mute)
+                    name = app
+                    tapped[key] = processes
+                }
+                let route = Route(source: source, destUID: device.uid, wires: sourceConfig.wires.map(\.wire))
                 route.onStopped = { reason in
-                    print("\(source.name) -> \(device.name) stopped: \(reason); will retry")
+                    print("\(name) -> \(device.name) stopped: \(reason); will retry")
                     lock.lock(); routes[key] = nil; lock.unlock()
                 }
                 try route.start()
                 lock.lock(); routes[key] = route; lock.unlock()
                 lastProblem[key] = nil
-                print("routing \(source.name) -> \(device.name) at \(Int(source.sampleRate)) Hz, "
-                    + "\(sourceConfig.wires.count) wire(s)")
+                print("routing \(name) -> \(device.name)\(rate), \(sourceConfig.wires.count) wire(s)")
             } catch {
-                let problem = "\(sourceConfig.device) -> \(device.name): \(error)"
+                let problem = "\(sourceConfig.label) -> \(device.name): \(error)"
                 if lastProblem[key] != problem {
                     print("waiting: \(problem)")
                     lastProblem[key] = problem
@@ -310,10 +334,32 @@ func run(_ args: [String]) throws {
         }
 
         Thread.sleep(forTimeInterval: 2)
+
+        // An app's audio processes come and go (helpers, relaunches); follow them.
+        for key in keys {
+            guard let app = config.devices[key.device].sources[key.source].app else { continue }
+            lock.lock()
+            let route = routes[key]
+            lock.unlock()
+            guard let route, let now = try? AudioHardware.processObjects(bundleID: app),
+                  now != tapped[key]
+            else { continue }
+            route.stop()
+            lock.lock(); routes[key] = nil; lock.unlock()
+            print("\(app): its audio processes changed; reconnecting")
+        }
     }
 }
 
-let args = Array(CommandLine.arguments.dropFirst())
+var args = Array(CommandLine.arguments.dropFirst())
+if args.isEmpty && Bundle.main.bundlePath.hasSuffix(".app") {
+    let logs = NSHomeDirectory() + "/Library/Logs/Patchbay"
+    try? FileManager.default.createDirectory(atPath: logs, withIntermediateDirectories: true)
+    freopen(logs + "/patchbay.log", "a", stdout)
+    freopen(logs + "/patchbay.log", "a", stderr)
+    print("--- started \(Date())")
+    args = ["run"]
+}
 do {
     switch args.first {
     case "status": try status()
@@ -323,6 +369,7 @@ do {
     case "selftest": try selftest()
     case "meter": try meter(Array(args.dropFirst()))
     case "run": try run(Array(args.dropFirst()))
+    case "apps": try apps()
     case "example": print(Config.example); print("\ndefault location: \(Config.defaultPath)")
     default:
         print(usage)

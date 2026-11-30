@@ -1,13 +1,20 @@
 import CoreAudio
 import Foundation
 
-/// Carries channels of one hardware input device into a virtual device.
+/// Carries channels of one source into a virtual device.
 ///
-/// The two devices are joined in a private aggregate device with the source as
-/// clock master and drift compensation on the destination, so one IO callback
-/// sees both and the system keeps them in sync.
+/// A hardware source is joined with the destination in a private aggregate
+/// device, the source as clock master and drift compensation on the
+/// destination. An app source is a process tap joined with the destination,
+/// which is then the clock master. Either way one IO callback sees both sides.
 public final class Route {
-    public let sourceUID: String
+    public enum Source {
+        case device(uid: String)
+        /// The mixed-down stereo output of these audio process objects.
+        case app(name: String, processes: [AudioObjectID], mute: Bool)
+    }
+
+    public let source: Source
     public let destUID: String
     public let wires: [Wire]
 
@@ -18,18 +25,20 @@ public final class Route {
     public var onStopped: ((String) -> Void)?
 
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
+    private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var io: DeviceIO?
     private var listeners: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private let queue = DispatchQueue(label: "local.patchbay.route")
     private var stopped = false
 
-    private var srcRefs: UnsafeMutablePointer<ChannelRef>?
-    private var dstRefs: UnsafeMutablePointer<ChannelRef>?
-
-    public init(sourceUID: String, destUID: String, wires: [Wire]) {
-        self.sourceUID = sourceUID
+    public init(source: Source, destUID: String, wires: [Wire]) {
+        self.source = source
         self.destUID = destUID
         self.wires = wires
+    }
+
+    public convenience init(sourceUID: String, destUID: String, wires: [Wire]) {
+        self.init(source: .device(uid: sourceUID), destUID: destUID, wires: wires)
     }
 
     deinit {
@@ -37,34 +46,20 @@ public final class Route {
     }
 
     public func start() throws {
-        guard let source = try AudioHardware.device(uid: sourceUID) else {
-            throw AudioError("source device \(sourceUID) is not connected")
-        }
         guard let dest = try AudioHardware.device(uid: destUID) else {
             throw AudioError("destination device \(destUID) does not exist")
-        }
-        guard source.inputChannels > 0 else {
-            throw AudioError("\(source.name) has no inputs")
         }
         guard dest.outputChannels > 0 else {
             throw AudioError("\(dest.name) has no outputs")
         }
-        guard source.sampleRate == dest.sampleRate else {
-            throw AudioError("\(source.name) runs at \(Int(source.sampleRate)) Hz but "
-                + "\(dest.name) is \(Int(dest.sampleRate)) Hz")
-        }
-
-        let matrix = try MixMatrix(
-            sourceChannels: source.inputChannels, destChannels: dest.outputChannels, wires: wires)
-
         do {
-            try createAggregate(source: source, dest: dest)
-            try startIO(source: source, dest: dest, matrix: matrix)
-            watch(source.id, kAudioDevicePropertyDeviceIsAlive, reason: "\(source.name) was disconnected")
+            switch source {
+            case let .device(uid):
+                try startDevice(uid: uid, dest: dest)
+            case let .app(name, processes, mute):
+                try startApp(name: name, processes: processes, mute: mute, dest: dest)
+            }
             watch(dest.id, kAudioDevicePropertyDeviceIsAlive, reason: "\(dest.name) was removed")
-            // The destination has one fixed rate, so the route must be rebuilt at the new one.
-            watch(source.id, kAudioDevicePropertyNominalSampleRate,
-                  reason: "\(source.name) changed sample rate")
             watch(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyServiceRestarted,
                   reason: "the system audio service restarted")
         } catch {
@@ -78,23 +73,84 @@ public final class Route {
         teardown()
     }
 
-    private func createAggregate(source: AudioDeviceInfo, dest: AudioDeviceInfo) throws {
-        let description: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Patchbay Route",
-            kAudioAggregateDeviceUIDKey: "local.patchbay.route." + UUID().uuidString,
-            kAudioAggregateDeviceIsPrivateKey: 1,
-            kAudioAggregateDeviceMainSubDeviceKey: source.uid,
-            kAudioAggregateDeviceSubDeviceListKey: [
-                [kAudioSubDeviceUIDKey: source.uid],
-                [kAudioSubDeviceUIDKey: dest.uid, kAudioSubDeviceDriftCompensationKey: 1],
-            ],
-        ]
-        try check(AudioHardwareCreateAggregateDevice(description as CFDictionary, &aggregateID),
-                  "joining \(source.name) and \(dest.name)")
+    private func startDevice(uid: String, dest: AudioDeviceInfo) throws {
+        guard let source = try AudioHardware.device(uid: uid) else {
+            throw AudioError("source device \(uid) is not connected")
+        }
+        guard source.inputChannels > 0 else {
+            throw AudioError("\(source.name) has no inputs")
+        }
+        guard source.sampleRate == dest.sampleRate else {
+            throw AudioError("\(source.name) runs at \(Int(source.sampleRate)) Hz but "
+                + "\(dest.name) is \(Int(dest.sampleRate)) Hz")
+        }
+        let matrix = try MixMatrix(
+            sourceChannels: source.inputChannels, destChannels: dest.outputChannels, wires: wires)
 
-        // The aggregate takes a moment to pick up its sub-devices.
-        let wantIn = source.inputChannels + dest.inputChannels
-        let wantOut = source.outputChannels + dest.outputChannels
+        try createAggregate(
+            [
+                kAudioAggregateDeviceMainSubDeviceKey: source.uid,
+                kAudioAggregateDeviceSubDeviceListKey: [
+                    [kAudioSubDeviceUIDKey: source.uid],
+                    [kAudioSubDeviceUIDKey: dest.uid, kAudioSubDeviceDriftCompensationKey: 1],
+                ],
+            ],
+            wantIn: source.inputChannels + dest.inputChannels,
+            wantOut: source.outputChannels + dest.outputChannels,
+            what: "joining \(source.name) and \(dest.name)")
+        // Sub-devices appear in list order: the source's channels first, then the destination's.
+        try startIO(matrix: matrix, firstSourceSlot: 0, firstDestSlot: source.outputChannels)
+
+        watch(source.id, kAudioDevicePropertyDeviceIsAlive, reason: "\(source.name) was disconnected")
+        // The destination has one fixed rate, so the route must be rebuilt at the new one.
+        watch(source.id, kAudioDevicePropertyNominalSampleRate,
+              reason: "\(source.name) changed sample rate")
+    }
+
+    private func startApp(name: String, processes: [AudioObjectID], mute: Bool, dest: AudioDeviceInfo) throws {
+        let tap = CATapDescription(stereoMixdownOfProcesses: processes)
+        tap.uuid = UUID()
+        tap.isPrivate = true
+        tap.muteBehavior = mute ? .mutedWhenTapped : .unmuted
+        try check(AudioHardwareCreateProcessTap(tap, &tapID), "capturing the sound of \(name)")
+
+        var format = AudioStreamBasicDescription()
+        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        var addr = AudioHardware.address(kAudioTapPropertyFormat)
+        try check(AudioObjectGetPropertyData(tapID, &addr, 0, nil, &size, &format),
+                  "reading the audio format of \(name)")
+        guard format.mSampleRate == dest.sampleRate else {
+            throw AudioError("\(name) plays at \(Int(format.mSampleRate)) Hz but "
+                + "\(dest.name) is \(Int(dest.sampleRate)) Hz")
+        }
+        let channels = Int(format.mChannelsPerFrame)
+        let matrix = try MixMatrix(
+            sourceChannels: channels, destChannels: dest.outputChannels, wires: wires)
+
+        try createAggregate(
+            [
+                kAudioAggregateDeviceMainSubDeviceKey: dest.uid,
+                kAudioAggregateDeviceTapAutoStartKey: true,
+                kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: dest.uid]],
+                kAudioAggregateDeviceTapListKey: [
+                    [kAudioSubTapUIDKey: tap.uuid.uuidString, kAudioSubTapDriftCompensationKey: true],
+                ],
+            ],
+            wantIn: dest.inputChannels + channels,
+            wantOut: dest.outputChannels,
+            what: "joining \(name) and \(dest.name)")
+        // The tap's channels come after the destination's own inputs.
+        try startIO(matrix: matrix, firstSourceSlot: dest.inputChannels, firstDestSlot: 0)
+    }
+
+    private func createAggregate(_ members: [String: Any], wantIn: Int, wantOut: Int, what: String) throws {
+        var description = members
+        description[kAudioAggregateDeviceNameKey] = "Patchbay Route"
+        description[kAudioAggregateDeviceUIDKey] = "local.patchbay.route." + UUID().uuidString
+        description[kAudioAggregateDeviceIsPrivateKey] = 1
+        try check(AudioHardwareCreateAggregateDevice(description as CFDictionary, &aggregateID), what)
+
+        // The aggregate takes a moment to pick up its members.
         let deadline = Date().addingTimeInterval(3)
         while true {
             let haveIn = try AudioHardware.bufferChannelCounts(aggregateID, kAudioObjectPropertyScopeInput).reduce(0, +)
@@ -107,27 +163,21 @@ public final class Route {
         }
     }
 
-    private func startIO(source: AudioDeviceInfo, dest: AudioDeviceInfo, matrix: MixMatrix) throws {
-        // Sub-devices appear in list order: source channels first, then the destination's.
+    private func startIO(matrix: MixMatrix, firstSourceSlot: Int, firstDestSlot: Int) throws {
         let inSlots = channelSlots(bufferChannelCounts:
             try AudioHardware.bufferChannelCounts(aggregateID, kAudioObjectPropertyScopeInput))
         let outSlots = channelSlots(bufferChannelCounts:
             try AudioHardware.bufferChannelCounts(aggregateID, kAudioObjectPropertyScopeOutput))
 
-        let srcCount = source.inputChannels
-        let dstCount = dest.outputChannels
+        let srcCount = matrix.sourceChannels
+        let dstCount = matrix.destChannels
         let srcSlots = UnsafeMutablePointer<ChannelSlot>.allocate(capacity: srcCount)
         let dstSlots = UnsafeMutablePointer<ChannelSlot>.allocate(capacity: dstCount)
-        for c in 0..<srcCount { srcSlots[c] = inSlots[c] }
-        for c in 0..<dstCount { dstSlots[c] = outSlots[source.outputChannels + c] }
+        for c in 0..<srcCount { srcSlots[c] = inSlots[firstSourceSlot + c] }
+        for c in 0..<dstCount { dstSlots[c] = outSlots[firstDestSlot + c] }
 
         let srcRefs = UnsafeMutablePointer<ChannelRef>.allocate(capacity: srcCount)
         let dstRefs = UnsafeMutablePointer<ChannelRef>.allocate(capacity: dstCount)
-        self.srcRefs = srcRefs
-        self.dstRefs = dstRefs
-
-        let scratch = UnsafeMutablePointer<Float>.allocate(capacity: 1)
-        scratch.initialize(to: 0)
         let meter = self.meter
 
         io = try DeviceIO(deviceID: aggregateID) { _, input, _, output, _ in
@@ -193,6 +243,10 @@ public final class Route {
         if aggregateID != kAudioObjectUnknown {
             AudioHardwareDestroyAggregateDevice(aggregateID)
             aggregateID = AudioObjectID(kAudioObjectUnknown)
+        }
+        if tapID != kAudioObjectUnknown {
+            AudioHardwareDestroyProcessTap(tapID)
+            tapID = AudioObjectID(kAudioObjectUnknown)
         }
     }
 }

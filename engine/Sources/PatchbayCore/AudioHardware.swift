@@ -109,3 +109,52 @@ public enum AudioHardware {
         throw AudioError("\"\(query)\" matches several devices, use the UID: " + names.joined(separator: ", "))
     }
 }
+
+public struct AudioProcessInfo {
+    public let id: AudioObjectID
+    public let pid: pid_t
+    public let bundleID: String
+    public let isPlaying: Bool
+}
+
+extension AudioHardware {
+    /// Every process the system audio service currently knows.
+    public static func processes() throws -> [AudioProcessInfo] {
+        try objectIDs(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
+            .map { id in
+                var pid: pid_t = 0
+                var size = UInt32(MemoryLayout<pid_t>.size)
+                var addr = address(kAudioProcessPropertyPID)
+                AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &pid)
+                var playing: UInt32 = 0
+                size = UInt32(MemoryLayout<UInt32>.size)
+                addr = address(kAudioProcessPropertyIsRunningOutput)
+                AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &playing)
+                return AudioProcessInfo(
+                    id: id, pid: pid,
+                    bundleID: (try? string(id, kAudioProcessPropertyBundleID)) ?? "",
+                    isPlaying: playing != 0)
+            }
+    }
+
+    /// Audio processes of an app: its own bundle ID and its helpers ("<id>.helper" and the like).
+    public static func processObjects(bundleID: String) throws -> [AudioObjectID] {
+        try processes()
+            .filter { matches(processBundleID: $0.bundleID, app: bundleID) }
+            .map(\.id)
+            .sorted()
+    }
+
+    static func matches(processBundleID: String, app: String) -> Bool {
+        processBundleID == app || processBundleID.hasPrefix(app + ".")
+    }
+
+    public static func defaultOutputSampleRate() throws -> Double {
+        var addr = address(kAudioHardwarePropertyDefaultOutputDevice)
+        var id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        try check(AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id),
+                  "finding the default output device")
+        return try sampleRate(id)
+    }
+}

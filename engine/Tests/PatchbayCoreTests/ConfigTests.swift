@@ -52,6 +52,41 @@ final class ConfigTests: XCTestCase {
         XCTAssertThrowsError(try config.validate())
     }
 
+    func testDecodesAppSource() throws {
+        let config = try decode("""
+        {"devices":[{"uid":"a","name":"A","sources":[
+            {"app":"com.apple.Music","mute":true,"wires":[{"from":2,"to":1}]}]}]}
+        """)
+        XCTAssertEqual(config.devices[0].sources[0],
+                       SourceConfig(app: "com.apple.Music", mute: true, wires: [WireConfig(from: 2, to: 1)]))
+        try config.validate()
+    }
+
+    func testRejectsSourceWithBothOrNeither() throws {
+        let both = try decode("""
+        {"devices":[{"uid":"a","name":"A","sources":[{"device":"SSL 12","app":"x.y","wires":[]}]}]}
+        """)
+        XCTAssertThrowsError(try both.validate())
+        let neither = try decode("""
+        {"devices":[{"uid":"a","name":"A","sources":[{"wires":[]}]}]}
+        """)
+        XCTAssertThrowsError(try neither.validate())
+    }
+
+    func testRejectsAppWireBeyondStereo() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", sources: [
+            SourceConfig(app: "x.y", wires: [WireConfig(from: 3, to: 1)]),
+        ])])
+        XCTAssertThrowsError(try config.validate())
+    }
+
+    func testAppMatchesItsHelpersOnly() {
+        XCTAssertTrue(AudioHardware.matches(processBundleID: "com.google.Chrome", app: "com.google.Chrome"))
+        XCTAssertTrue(AudioHardware.matches(processBundleID: "com.google.Chrome.helper", app: "com.google.Chrome"))
+        XCTAssertFalse(AudioHardware.matches(processBundleID: "com.google.ChromeCanary", app: "com.google.Chrome"))
+        XCTAssertFalse(AudioHardware.matches(processBundleID: "", app: "com.google.Chrome"))
+    }
+
     func testExampleIsValid() throws {
         try decode(Config.example).validate()
     }

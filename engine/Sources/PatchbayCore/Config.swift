@@ -25,15 +25,39 @@ public struct WireConfig: Codable, Equatable {
     }
 }
 
+/// One source feeding a device: a hardware input (`device`) or the sound of an app (`app`).
 public struct SourceConfig: Codable, Equatable {
     /// UID, name, or unique name fragment of an input device.
-    public var device: String
+    public var device: String?
+    /// Bundle identifier of an app, for example "com.apple.Music".
+    public var app: String?
+    /// App sources only: silence the app on the speakers while it is being captured.
+    public var mute: Bool
     public var wires: [WireConfig]
 
     public init(device: String, wires: [WireConfig]) {
         self.device = device
+        self.app = nil
+        self.mute = false
         self.wires = wires
     }
+
+    public init(app: String, mute: Bool = false, wires: [WireConfig]) {
+        self.device = nil
+        self.app = app
+        self.mute = mute
+        self.wires = wires
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        device = try c.decodeIfPresent(String.self, forKey: .device)
+        app = try c.decodeIfPresent(String.self, forKey: .app)
+        mute = try c.decodeIfPresent(Bool.self, forKey: .mute) ?? false
+        wires = try c.decode([WireConfig].self, forKey: .wires)
+    }
+
+    public var label: String { device ?? app ?? "" }
 }
 
 public struct DeviceConfig: Codable, Equatable {
@@ -83,6 +107,14 @@ public struct Config: Codable, Equatable {
                 { "from": 1, "to": 1 },
                 { "from": 1, "to": 2, "gainDB": -3 }
               ]
+            },
+            {
+              "app": "com.apple.Music",
+              "mute": false,
+              "wires": [
+                { "from": 1, "to": 1, "gainDB": -6 },
+                { "from": 2, "to": 2, "gainDB": -6 }
+              ]
             }
           ]
         }
@@ -111,11 +143,18 @@ public struct Config: Codable, Equatable {
         for device in devices {
             try VirtualDevice(uid: device.uid, name: device.name, channels: device.channels).validate()
             for source in device.sources {
-                if source.device.isEmpty {
-                    throw AudioError("\(device.name): a source has no device")
+                let named = [source.device, source.app].compactMap { $0 }
+                if named.count != 1 || named[0].isEmpty {
+                    throw AudioError("\(device.name): each source needs exactly one of \"device\" or \"app\"")
+                }
+                if source.mute && source.app == nil {
+                    throw AudioError("\(device.name): \"mute\" only applies to app sources")
                 }
                 for wire in source.wires {
-                    let label = "\(device.name): wire \(wire.from) -> \(wire.to) from \(source.device)"
+                    let label = "\(device.name): wire \(wire.from) -> \(wire.to) from \(source.label)"
+                    if source.app != nil && wire.from > 2 {
+                        throw AudioError("\(label): an app source has 2 channels")
+                    }
                     if wire.from < 1 {
                         throw AudioError("\(label): channels start at 1")
                     }

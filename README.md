@@ -6,8 +6,8 @@ macOS 虚拟音频接线工具：把硬件通道（以后还有单个 App 的声
 
 ## 现状
 
-- 已有：驱动（可动态增删虚拟设备，重启后保留）、命令行引擎、配置文件驱动的多路通道接线与增益。
-- 还没有：App 音源、监听输出、Pass-Thru、图形界面。接线目前靠命令行进程常驻运行。
+- 已有：驱动（可动态增删虚拟设备，重启后保留）、配置文件驱动的多路接线与增益、硬件输入和单个 App 的声音两种音源、作为独立后台应用运行的引擎。
+- 还没有：监听输出、Pass-Thru、图形界面与菜单栏、登录时启动。
 
 ## 安装
 
@@ -18,9 +18,9 @@ scripts/build.sh
 sudo scripts/install.sh
 ```
 
-安装会重启系统音频服务，全机声音中断一两秒。卸载：`sudo scripts/uninstall.sh`。
+安装会重启系统音频服务，全机声音中断一两秒。卸载：`sudo scripts/uninstall.sh`。音频卡住时：`sudo scripts/recover.sh`。
 
-## 使用
+## 配置
 
 配置文件在 `~/Library/Application Support/Patchbay/config.json`，`patchbay example` 打印一份示例：
 
@@ -38,6 +38,14 @@ sudo scripts/install.sh
             { "from": 1, "to": 1 },
             { "from": 1, "to": 2, "gainDB": -3 }
           ]
+        },
+        {
+          "app": "com.apple.Music",
+          "mute": false,
+          "wires": [
+            { "from": 1, "to": 1, "gainDB": -6 },
+            { "from": 2, "to": 2, "gainDB": -6 }
+          ]
         }
       ]
     }
@@ -45,16 +53,27 @@ sudo scripts/install.sh
 }
 ```
 
+- 每个音源写 `device`（硬件输入）或 `app`（某个 App 的声音）之一。
 - `device` 可以写设备的 UID、名字，或名字中唯一的一段。
+- `app` 写 App 的 bundle identifier，`patchbay apps` 列出当前可用的。App 的辅助进程（如 `com.google.Chrome.helper`）会一并捕获。App 音源固定为 2 个通道。
+- `mute` 为 true 时，被捕获的 App 不再从扬声器出声。
 - 通道号从 1 开始；`gainDB` 省略时为 0。
 - 一个虚拟设备可以有多个音源，声音相加。
-- 虚拟设备的采样率跟随它第一个已连接的音源（支持 44100、48000、96000）。
-- 配置文件就是完整的设备清单：不在其中的虚拟设备会在 `run` 启动时被移除。
+- 虚拟设备的采样率跟随它第一个音源（支持 44100、48000、96000）；App 音源按系统默认输出设备的采样率算。
+- 配置文件就是完整的设备清单：不在其中的虚拟设备会在启动时被移除。
+
+## 运行
 
 ```bash
-engine/.build/release/patchbay run
+open build/Patchbay.app
 ```
 
-进程运行期间接线生效，Ctrl-C 停止。音源拔掉后会自动等待并在重新接上时恢复。
+这是没有窗口的后台应用，运行期间接线生效，日志在 `~/Library/Logs/Patchbay/patchbay.log`。第一次运行时 macOS 会询问麦克风和"录制系统音频"权限；每次重新编译后会再问一次（没有开发者证书时的限制）。改了配置后退出再打开：
 
-其他命令：`status`、`list`、`add`、`remove`、`meter <设备>`、`selftest`。
+```bash
+pkill -x Patchbay
+```
+
+音源拔掉、采样率变化、App 退出重开后都会自动恢复。
+
+命令行工具 `engine/.build/release/patchbay`：`status`、`list`、`apps`、`add`、`remove`、`meter <设备>`、`selftest`、`run`（在终端里前台运行；从终端运行时 App 音源拿不到权限，只能读到静音）。
