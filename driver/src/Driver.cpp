@@ -220,22 +220,79 @@ private:
     std::vector<std::string> order_;
 };
 
+// The HAL calls into the driver (for example StopIO on a device that is being
+// removed while an app still uses it) before it has finished handling an
+// earlier notification. A synchronous PropertiesChanged from inside such a call
+// deadlocks the whole audio service, so notifications are delivered later.
+AudioServerPlugInHostRef gRealHost = nullptr;
+dispatch_queue_t gNotifyQueue = nullptr;
+
+OSStatus AsyncPropertiesChanged(AudioServerPlugInHostRef,
+    AudioObjectID objectID,
+    UInt32 count,
+    const AudioObjectPropertyAddress* addresses)
+{
+    auto* copy = new std::vector<AudioObjectPropertyAddress>(addresses, addresses + count);
+    dispatch_async(gNotifyQueue, ^{
+        gRealHost->PropertiesChanged(gRealHost, objectID, UInt32(copy->size()), copy->data());
+        delete copy;
+    });
+    return kAudioHardwareNoError;
+}
+
+OSStatus ForwardCopyFromStorage(AudioServerPlugInHostRef, CFStringRef key, CFPropertyListRef* out)
+{
+    return gRealHost->CopyFromStorage(gRealHost, key, out);
+}
+
+OSStatus ForwardWriteToStorage(AudioServerPlugInHostRef, CFStringRef key, CFPropertyListRef data)
+{
+    return gRealHost->WriteToStorage(gRealHost, key, data);
+}
+
+OSStatus ForwardDeleteFromStorage(AudioServerPlugInHostRef, CFStringRef key)
+{
+    return gRealHost->DeleteFromStorage(gRealHost, key);
+}
+
+OSStatus ForwardRequestConfigurationChange(AudioServerPlugInHostRef,
+    AudioObjectID deviceID,
+    UInt64 action,
+    void* info)
+{
+    return gRealHost->RequestDeviceConfigurationChange(gRealHost, deviceID, action, info);
+}
+
+const AudioServerPlugInHostInterface gAsyncHost = {
+    AsyncPropertiesChanged,
+    ForwardCopyFromStorage,
+    ForwardWriteToStorage,
+    ForwardDeleteFromStorage,
+    ForwardRequestConfigurationChange,
+};
+
 class InitHandler : public aspl::DriverRequestHandler
 {
 public:
-    explicit InitHandler(std::shared_ptr<PatchbayPlugin> plugin)
-        : plugin_(std::move(plugin))
+    InitHandler(std::shared_ptr<aspl::Context> context, std::shared_ptr<PatchbayPlugin> plugin)
+        : context_(std::move(context))
+        , plugin_(std::move(plugin))
     {
     }
 
-    // Storage only works once the HAL has handed us the host.
+    // The host, and with it storage, only exists from this point on.
     OSStatus OnInitialize() override
     {
+        gRealHost = context_->Host.load();
+        gNotifyQueue = dispatch_queue_create("local.patchbay.driver.notify", DISPATCH_QUEUE_SERIAL);
+        context_->Host = &gAsyncHost;
+
         plugin_->LoadFromStorage();
         return kAudioHardwareNoError;
     }
 
 private:
+    const std::shared_ptr<aspl::Context> context_;
     const std::shared_ptr<PatchbayPlugin> plugin_;
 };
 
@@ -251,7 +308,7 @@ std::shared_ptr<aspl::Driver> CreateDriver()
     plugin->SetStorage(storage);
 
     auto driver = std::make_shared<aspl::Driver>(context, plugin, storage);
-    driver->SetDriverHandler(std::make_shared<InitHandler>(plugin));
+    driver->SetDriverHandler(std::make_shared<InitHandler>(context, plugin));
 
     return driver;
 }
