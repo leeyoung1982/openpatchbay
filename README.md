@@ -1,6 +1,6 @@
 # Patchbay
 
-macOS 虚拟音频接线工具：把硬件通道（以后还有单个 App 的声音）组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
+macOS 虚拟音频接线工具：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
 
 设计说明见 [docs/superpowers/specs/2026-11-29-patchbay-design.md](docs/superpowers/specs/2026-11-29-patchbay-design.md)。
 
@@ -76,4 +76,4 @@ pkill -x Patchbay
 
 音源拔掉、采样率变化、App 退出重开后都会自动恢复。
 
-命令行工具 `engine/.build/release/patchbay`：`status`、`list`、`apps`、`add`、`remove`、`meter <设备>`、`selftest`、`run`（在终端里前台运行；从终端运行时 App 音源拿不到权限，只能读到静音）。
+命令行工具 `engine/.build/release/patchbay`：`status`、`list`、`apps`、`add`、`remove`、`meter <设备>`、`selftest`、`run`（在终端里前台运行；这样运行时 App 音源可能拿不到权限而只读到静音，用 App 音源请用上面的应用）。
