@@ -60,17 +60,33 @@ public struct SourceConfig: Codable, Equatable {
     public var label: String { device ?? app ?? "" }
 }
 
+/// A hardware output that also plays what reaches the device.
+/// A wire's `from` is a channel of the virtual device, `to` a channel of the output.
+public struct MonitorConfig: Codable, Equatable {
+    /// UID, name, or unique name fragment of an output device.
+    public var device: String
+    public var wires: [WireConfig]
+
+    public init(device: String, wires: [WireConfig]) {
+        self.device = device
+        self.wires = wires
+    }
+}
+
 public struct DeviceConfig: Codable, Equatable {
     public var uid: String
     public var name: String
     public var channels: Int
     public var sources: [SourceConfig]
+    public var monitors: [MonitorConfig]
 
-    public init(uid: String, name: String, channels: Int = 2, sources: [SourceConfig] = []) {
+    public init(uid: String, name: String, channels: Int = 2, sources: [SourceConfig] = [],
+                monitors: [MonitorConfig] = []) {
         self.uid = uid
         self.name = name
         self.channels = channels
         self.sources = sources
+        self.monitors = monitors
     }
 
     public init(from decoder: Decoder) throws {
@@ -79,6 +95,7 @@ public struct DeviceConfig: Codable, Equatable {
         name = try c.decode(String.self, forKey: .name)
         channels = try c.decodeIfPresent(Int.self, forKey: .channels) ?? 2
         sources = try c.decodeIfPresent([SourceConfig].self, forKey: .sources) ?? []
+        monitors = try c.decodeIfPresent([MonitorConfig].self, forKey: .monitors) ?? []
     }
 }
 
@@ -160,6 +177,23 @@ public struct Config: Codable, Equatable {
                     }
                     if !(1...device.channels).contains(wire.to) {
                         throw AudioError("\(label): the device has \(device.channels) channel(s)")
+                    }
+                    if !wire.gainDB.isFinite || wire.gainDB > 24 {
+                        throw AudioError("\(label): gain must be at most +24 dB")
+                    }
+                }
+            }
+            for monitor in device.monitors {
+                if monitor.device.isEmpty {
+                    throw AudioError("\(device.name): each monitor needs a \"device\"")
+                }
+                for wire in monitor.wires {
+                    let label = "\(device.name): monitor wire \(wire.from) -> \(wire.to) to \(monitor.device)"
+                    if !(1...device.channels).contains(wire.from) {
+                        throw AudioError("\(label): the device has \(device.channels) channel(s)")
+                    }
+                    if wire.to < 1 {
+                        throw AudioError("\(label): channels start at 1")
                     }
                     if !wire.gainDB.isFinite || wire.gainDB > 24 {
                         throw AudioError("\(label): gain must be at most +24 dB")

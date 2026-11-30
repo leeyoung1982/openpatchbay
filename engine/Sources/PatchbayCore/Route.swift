@@ -7,6 +7,9 @@ import Foundation
 /// device, the source as clock master and drift compensation on the
 /// destination. An app source is a process tap joined with the destination,
 /// which is then the clock master. Either way one IO callback sees both sides.
+///
+/// With `clockIsDest` the roles of a hardware route are swapped: the source is
+/// a virtual device and the destination, a hardware output, is the clock master.
 public final class Route {
     public enum Source {
         case device(uid: String)
@@ -17,6 +20,7 @@ public final class Route {
     public let source: Source
     public let destUID: String
     public let wires: [Wire]
+    public let clockIsDest: Bool
 
     /// Level of what is being sent to the destination.
     public let meter = LevelMeter()
@@ -31,10 +35,11 @@ public final class Route {
     private let queue = DispatchQueue(label: "local.patchbay.route")
     private var stopped = false
 
-    public init(source: Source, destUID: String, wires: [Wire]) {
+    public init(source: Source, destUID: String, wires: [Wire], clockIsDest: Bool = false) {
         self.source = source
         self.destUID = destUID
         self.wires = wires
+        self.clockIsDest = clockIsDest
     }
 
     public convenience init(sourceUID: String, destUID: String, wires: [Wire]) {
@@ -89,10 +94,10 @@ public final class Route {
 
         try createAggregate(
             [
-                kAudioAggregateDeviceMainSubDeviceKey: source.uid,
+                kAudioAggregateDeviceMainSubDeviceKey: clockIsDest ? dest.uid : source.uid,
                 kAudioAggregateDeviceSubDeviceListKey: [
-                    [kAudioSubDeviceUIDKey: source.uid],
-                    [kAudioSubDeviceUIDKey: dest.uid, kAudioSubDeviceDriftCompensationKey: 1],
+                    [kAudioSubDeviceUIDKey: source.uid, kAudioSubDeviceDriftCompensationKey: clockIsDest ? 1 : 0],
+                    [kAudioSubDeviceUIDKey: dest.uid, kAudioSubDeviceDriftCompensationKey: clockIsDest ? 0 : 1],
                 ],
             ],
             wantIn: source.inputChannels + dest.inputChannels,
@@ -105,6 +110,9 @@ public final class Route {
         // The destination has one fixed rate, so the route must be rebuilt at the new one.
         watch(source.id, kAudioDevicePropertyNominalSampleRate,
               reason: "\(source.name) changed sample rate")
+        if clockIsDest {
+            watch(dest.id, kAudioDevicePropertyNominalSampleRate, reason: "\(dest.name) changed sample rate")
+        }
     }
 
     private func startApp(name: String, processes: [AudioObjectID], mute: Bool, dest: AudioDeviceInfo) throws {

@@ -87,6 +87,36 @@ final class ConfigTests: XCTestCase {
         XCTAssertFalse(AudioHardware.matches(processBundleID: "", app: "com.google.Chrome"))
     }
 
+    func testDecodesMonitor() throws {
+        let config = try decode("""
+        {"devices":[{"uid":"a","name":"A","monitors":[
+            {"device":"SSL 12","wires":[{"from":2,"to":7,"gainDB":-6}]}]}]}
+        """)
+        XCTAssertEqual(config.devices[0].monitors,
+                       [MonitorConfig(device: "SSL 12", wires: [WireConfig(from: 2, to: 7, gainDB: -6)])])
+        try config.validate()
+    }
+
+    func testMonitorsDefaultToEmpty() throws {
+        XCTAssertEqual(try decode(#"{"devices":[{"uid":"a","name":"A"}]}"#).devices[0].monitors, [])
+    }
+
+    func testRejectsMonitorWireBeyondDeviceChannels() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", channels: 2, monitors: [
+            MonitorConfig(device: "SSL 12", wires: [WireConfig(from: 3, to: 1)]),
+        ])])
+        XCTAssertThrowsError(try config.validate()) { error in
+            XCTAssertTrue("\(error)".contains("A: monitor wire 3 -> 1"))
+        }
+    }
+
+    func testRejectsMonitorWithoutDevice() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", monitors: [
+            MonitorConfig(device: "", wires: []),
+        ])])
+        XCTAssertThrowsError(try config.validate())
+    }
+
     func testExampleIsValid() throws {
         try decode(Config.example).validate()
     }

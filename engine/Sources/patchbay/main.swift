@@ -122,7 +122,8 @@ func selftest() throws {
         print("FAIL: input is not silent after the writer stopped")
         ok = false
     }
-    if try !wiringSelftest(before: before + [spec], sourceUID: uid) { ok = false }
+    if try !wiringSelftest(before: before + [spec], sourceUID: uid, clockIsDest: false) { ok = false }
+    if try !wiringSelftest(before: before + [spec], sourceUID: uid, clockIsDest: true) { ok = false }
     try inUseSelftest(before: before, spec: spec)
     try DriverControl.setDevices(before)
     try DriverControl.waitForDevice(uid: uid, present: false)
@@ -131,7 +132,8 @@ func selftest() throws {
 }
 
 /// Tone into one virtual device, a Route with a single half-gain wire into a second one.
-func wiringSelftest(before: [VirtualDevice], sourceUID: String) throws -> Bool {
+/// With `clockIsDest` the route is built the way a monitor output is.
+func wiringSelftest(before: [VirtualDevice], sourceUID: String, clockIsDest: Bool) throws -> Bool {
     let destUID = "local.patchbay.selftest.dest"
     try DriverControl.setDevices(before + [
         VirtualDevice(uid: destUID, name: "Patchbay Selftest Dest", channels: 2, sampleRate: 48000),
@@ -144,8 +146,8 @@ func wiringSelftest(before: [VirtualDevice], sourceUID: String) throws -> Bool {
     let level = LevelMeter()
     let reader = try Probe.inputMeter(deviceID: dest.id, meter: level)
     let tone = try Probe.sineOutput(deviceID: source.id, sampleRate: source.sampleRate)
-    let route = Route(sourceUID: sourceUID, destUID: destUID,
-                      wires: [Wire(sourceChannel: 0, destChannel: 0, gain: 0.5)])
+    let route = Route(source: .device(uid: sourceUID), destUID: destUID,
+                      wires: [Wire(sourceChannel: 0, destChannel: 0, gain: 0.5)], clockIsDest: clockIsDest)
     try reader.start()
     try tone.start()
     try route.start()
@@ -157,7 +159,7 @@ func wiringSelftest(before: [VirtualDevice], sourceUID: String) throws -> Bool {
     tone.stop()
     reader.stop()
 
-    print(String(format: "wiring: rms %.3f (expect about 0.175)", result.rms))
+    print(String(format: "\(clockIsDest ? "monitor" : "wiring"): rms %.3f (expect about 0.175)", result.rms))
     if abs(result.rms - 0.175) > 0.03 {
         print("FAIL: one half-gain wire did not arrive at the expected level")
         return false
@@ -218,20 +220,22 @@ func meter(_ args: [String]) throws {
 }
 
 /// Makes the driver's device list match the config. A device follows the sample
-/// rate of its first connected source; otherwise it keeps the rate it has.
+/// rate of its first connected source, or without sources its first connected
+/// monitor; otherwise it keeps the rate it has.
 func syncDevices(_ config: Config) throws {
     let existing = try DriverControl.devices()
     let wanted = config.devices.map { device -> VirtualDevice in
         var rate = existing.first { $0.uid == device.uid }?.sampleRate ?? 48000
-        for source in device.sources {
+        let rates = device.sources.isEmpty
+            ? device.monitors.map { try? AudioHardware.find($0.device).sampleRate }
             // An app plays at the rate of the output device, normally the default one.
-            let found = source.device.map { try? AudioHardware.find($0).sampleRate }
-                ?? (try? AudioHardware.defaultOutputSampleRate())
-            guard let found else { continue }
-            if VirtualDevice.supportedSampleRates.contains(Int(found)) {
-                rate = Int(found)
+            : device.sources.map { source in
+                source.device.map { try? AudioHardware.find($0).sampleRate }
+                    ?? (try? AudioHardware.defaultOutputSampleRate())
             }
-            break
+        if let found = rates.compactMap({ $0 }).first,
+           VirtualDevice.supportedSampleRates.contains(Int(found)) {
+            rate = Int(found)
         }
         return VirtualDevice(uid: device.uid, name: device.name, channels: device.channels, sampleRate: rate)
     }
@@ -250,13 +254,16 @@ func run(_ args: [String]) throws {
     let path = option("--config", in: args) ?? Config.defaultPath
     let config = try Config.load(path)
 
+    /// `source` indexes the device's sources, or its monitors when `monitor` is set.
     struct Key: Hashable {
         var device: Int
         var source: Int
+        var monitor = false
     }
     var keys: [Key] = []
     for (d, device) in config.devices.enumerated() {
         for s in device.sources.indices { keys.append(Key(device: d, source: s)) }
+        for m in device.monitors.indices { keys.append(Key(device: d, source: m, monitor: true)) }
     }
 
     setvbuf(stdout, nil, _IOLBF, 0)
@@ -295,7 +302,34 @@ func run(_ args: [String]) throws {
             }
         }
 
-        for key in missing {
+        for key in missing where key.monitor {
+            let device = config.devices[key.device]
+            let monitor = device.monitors[key.source]
+            do {
+                let output = try AudioHardware.find(monitor.device)
+                if config.devices.contains(where: { $0.uid == output.uid }) {
+                    throw AudioError("a monitor must be a hardware output, not a Patchbay device")
+                }
+                let route = Route(source: .device(uid: device.uid), destUID: output.uid,
+                                  wires: monitor.wires.map(\.wire), clockIsDest: true)
+                route.onStopped = { reason in
+                    print("\(device.name) -> \(output.name) stopped: \(reason); will retry")
+                    lock.lock(); routes[key] = nil; lock.unlock()
+                }
+                try route.start()
+                lock.lock(); routes[key] = route; lock.unlock()
+                lastProblem[key] = nil
+                print("monitoring \(device.name) -> \(output.name), \(monitor.wires.count) wire(s)")
+            } catch {
+                let problem = "\(device.name) -> \(monitor.device): \(error)"
+                if lastProblem[key] != problem {
+                    print("waiting: \(problem)")
+                    lastProblem[key] = problem
+                }
+            }
+        }
+
+        for key in missing where !key.monitor {
             let device = config.devices[key.device]
             let sourceConfig = device.sources[key.source]
             do {
@@ -336,7 +370,7 @@ func run(_ args: [String]) throws {
         Thread.sleep(forTimeInterval: 2)
 
         // An app's audio processes come and go (helpers, relaunches); follow them.
-        for key in keys {
+        for key in keys where !key.monitor {
             guard let app = config.devices[key.device].sources[key.source].app else { continue }
             lock.lock()
             let route = routes[key]
