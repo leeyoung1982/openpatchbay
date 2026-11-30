@@ -122,6 +122,7 @@ func selftest() throws {
         ok = false
     }
     if try !wiringSelftest(before: before + [spec], sourceUID: uid) { ok = false }
+    try inUseSelftest(before: before, spec: spec)
     try DriverControl.setDevices(before)
     try DriverControl.waitForDevice(uid: uid, present: false)
     if !ok { exit(1) }
@@ -161,6 +162,34 @@ func wiringSelftest(before: [VirtualDevice], sourceUID: String) throws -> Bool {
         return false
     }
     return true
+}
+
+/// Recreates a device at another rate, then removes it, while a client is still
+/// doing IO on it. A driver that handles this badly hangs the audio service, so
+/// run selftest under a timeout.
+func inUseSelftest(before: [VirtualDevice], spec: VirtualDevice) throws {
+    guard let device = try AudioHardware.device(uid: spec.uid) else { fail("selftest device vanished") }
+    let reader = try Probe.inputMeter(deviceID: device.id, meter: LevelMeter())
+    try reader.start()
+    Thread.sleep(forTimeInterval: 0.5)
+
+    var changed = spec
+    changed.sampleRate = 44100
+    try DriverControl.setDevices(before + [changed])
+    Thread.sleep(forTimeInterval: 1)
+    try DriverControl.waitForDevice(uid: spec.uid, present: true)
+    guard let recreated = try AudioHardware.device(uid: spec.uid), recreated.sampleRate == 44100 else {
+        fail("device did not come back at 44100 Hz")
+    }
+    let second = try Probe.inputMeter(deviceID: recreated.id, meter: LevelMeter())
+    try second.start()
+    Thread.sleep(forTimeInterval: 0.5)
+    try DriverControl.setDevices(before)
+    try DriverControl.waitForDevice(uid: spec.uid, present: false)
+    reader.stop()
+    second.stop()
+    _ = try DriverControl.devices()
+    print("in-use: device recreated and removed while a client was reading it")
 }
 
 func meter(_ args: [String]) throws {
