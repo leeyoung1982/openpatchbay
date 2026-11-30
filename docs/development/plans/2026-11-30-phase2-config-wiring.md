@@ -1,14 +1,12 @@
 # Phase 2: Config File and Channel Wiring Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** `patchbay run` reads one config file that lists the virtual devices and, for each, which hardware channels feed which of its channels at what gain, and keeps all of it running.
 
 **Architecture:** A `Config` value type in `PatchbayCore` (JSON, validated on load). The CLI's `run` makes the driver's device list match the config, then keeps one `Route` per (device, source) alive, retrying every 2 s. Several sources into one device need no new mixing code: each `Route` is its own client of the virtual device and the HAL sums clients.
 
 **Tech Stack:** Swift 5.9 package in `engine/`, XCTest, Core Audio HAL.
 
-**Spec:** `docs/superpowers/specs/2026-11-29-patchbay-design.md` (phase 2). Dynamic devices and persistence already shipped in v0.1.0.
+**Spec:** `docs/development/specs/2026-11-29-patchbay-design.md` (phase 2). Dynamic devices and persistence already shipped in v0.1.0.
 
 ## Global Constraints
 
@@ -16,7 +14,7 @@
 - Channel numbers in the config are 1-based; gains are in dB.
 - Device channels 1–16; sample rates 44100, 48000, 96000 only.
 - The config is the whole truth for the device list: a virtual device not in the config is removed when `run` starts.
-- Never touch Loopback's driver or devices, or SSL 360 settings.
+- Never touch other virtual-audio software's drivers or devices, or SSL 360 settings.
 - No allocation, locks or printing on the IO thread.
 
 ## Review Focus

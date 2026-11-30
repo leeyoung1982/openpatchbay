@@ -1,30 +1,76 @@
 # Patchbay
 
-macOS 虚拟音频接线工具：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
+[中文说明](README.zh-CN.md)
 
-设计说明见 [docs/superpowers/specs/2026-11-29-patchbay-design.md](docs/superpowers/specs/2026-11-29-patchbay-design.md)。
+A virtual audio patching tool for macOS. It combines hardware input channels and the sound of individual apps into named virtual devices that meeting and recording software can use as a microphone.
 
-## 现状
+Typical use: take input 1 of a 16-input USB interface, present it as a stereo "microphone" for a video-call app, mix in the sound of a music player, and listen to the result on headphones, while a DAW keeps recording the interface directly.
 
-- 已有：驱动（可动态增删虚拟设备，重启后保留）、配置文件驱动的多路接线与增益、硬件输入和单个 App 的声音两种音源、监听输出、Pass-Thru、带接线界面的菜单栏应用、登录时启动。
-- 界面的鼠标操作（拖拽连线等）、菜单栏项和登录时启动还没有在真机上逐项验证过。
+## Read this first
 
-## 安装
+- **Build it yourself.** There is no signed, notarized download. You compile the driver and the app on your own Mac and install the driver with your admin password.
+- **It installs a system audio driver.** A faulty audio driver can disturb sound for the whole Mac. Two scripts get you out: `sudo scripts/recover.sh` restarts the audio service, `sudo scripts/uninstall.sh` removes the driver.
+- **Tested on one machine**: macOS 26 on Apple silicon, Xcode 27. The app needs macOS 14.4 or later (process taps). Other setups are untried.
+- See [Known limitations](#known-limitations) before relying on it.
 
-需要 Xcode 命令行工具和 cmake。
+## What it does
+
+- Virtual devices you can create, rename, resize (1 to 16 channels) and delete at runtime, without a password and without interrupting other devices. They survive restarts.
+- Sources: any channel of any hardware input; the sound of any running app, optionally silenced on the speakers while captured.
+- Wires from any source channel to any device channel, each with its own gain.
+- Monitors: send what reaches a virtual device to hardware outputs as well.
+- Pass-Thru: an app that plays into a virtual device is heard by apps that read from it, even when Patchbay is not running.
+- A menu bar app with a wiring window; changes apply immediately and unchanged wires keep playing.
+- Recovers by itself when a device is unplugged, a sample rate changes, or a captured app quits and relaunches.
+
+## Install
+
+Requires the Xcode command-line tools and `cmake`.
+
+```bash
+scripts/signing-setup.sh
+```
 
 ```bash
 scripts/build.sh
+```
+
+```bash
 sudo scripts/install.sh
 ```
 
-建议再运行一次 `scripts/signing-setup.sh`（不需要密码）：它在 `~/Library/Application Support/Patchbay/signing/` 建一个独立的钥匙串，里面放一个自签名证书，之后 `build.sh` 用它给应用签名，重新编译后 macOS 不会再反复询问权限。
+```bash
+scripts/install-app.sh
+```
 
-安装会重启系统音频服务，全机声音中断一两秒。卸载：`sudo scripts/uninstall.sh`。音频卡住时：`sudo scripts/recover.sh`。
+- `signing-setup.sh` is optional but recommended, and needs no password. It creates a self-signed code-signing certificate in its own keychain under `~/Library/Application Support/Patchbay/signing/` and adds that keychain to your search list. `build.sh` then signs the app with it, so macOS keeps the permissions you granted across rebuilds. Without it the app is ad-hoc signed and macOS asks again after every build.
+- `build.sh` fetches [libASPL](https://github.com/gavv/libASPL) v3.1.2, builds the driver and its tests, the command-line tool and `build/Patchbay.app`.
+- `install.sh` copies the driver to `/Library/Audio/Plug-Ins/HAL/` and restarts the system audio service; all sound stops for a second or two.
+- `install-app.sh` copies the app to `/Applications` and starts it. Run it again after each rebuild.
 
-## 配置
+The first launch asks for microphone access, and for system audio recording when you first add an app as a source. Until such a dialog is answered, the wiring does not start and newly opened audio streams elsewhere on the Mac wait too, so answer it promptly.
 
-配置文件在 `~/Library/Application Support/Patchbay/config.json`，`patchbay example` 打印一份示例：
+To remove everything: `sudo scripts/uninstall.sh`, delete `/Applications/Patchbay.app` and `~/Library/Application Support/Patchbay`, and remove the `patchbay-signing` keychain in Keychain Access if you created it.
+
+## Using the app
+
+Patchbay has no Dock icon. It lives in the menu bar; closing the window leaves the wiring running. The menu bar icon reopens the window, switches devices on and off, sets launch at login, and quits.
+
+The window lists your virtual devices on the left. On the right is the wiring board for the selected device, in three columns: sources, the virtual device, monitors.
+
+- Add sources and monitors with the + next to each heading.
+- Drag from the dot on the right of a source channel to the dot on the left of a device channel to connect them. Drag from the dot on the right of a device channel to a monitor output to listen to it.
+- Click a wire to change its gain or delete it at the bottom of the window.
+- Each source and monitor shows a status dot (green: running; orange: waiting, with the reason underneath) and a level bar.
+- Renaming a device or changing its channel count makes it disappear briefly and come back.
+
+A new monitor starts without wires, so nothing reaches your speakers until you connect it. Monitoring a microphone through loudspeakers can howl.
+
+The log is at `~/Library/Logs/Patchbay/patchbay.log`.
+
+## Config file
+
+The app stores everything in `~/Library/Application Support/Patchbay/config.json`. You can edit it by hand while the app is not running.
 
 ```json
 {
@@ -35,7 +81,7 @@ sudo scripts/install.sh
       "channels": 2,
       "sources": [
         {
-          "device": "SSL 12",
+          "device": "USB Interface",
           "wires": [
             { "from": 1, "to": 1 },
             { "from": 1, "to": 2, "gainDB": -3 }
@@ -64,39 +110,50 @@ sudo scripts/install.sh
 }
 ```
 
-- 每个音源写 `device`（硬件输入）或 `app`（某个 App 的声音）之一。
-- `device` 可以写设备的 UID、名字，或名字中唯一的一段。
-- `app` 写 App 的 bundle identifier，`patchbay apps` 列出当前可用的。App 的辅助进程（如 `com.google.Chrome.helper`）会一并捕获。App 音源固定为 2 个通道。
-- `mute` 为 true 时，被捕获的 App 不再从扬声器出声。
-- 通道号从 1 开始；`gainDB` 省略时为 0。
-- 一个虚拟设备可以有多个音源，声音相加。
-- 虚拟设备的采样率跟随它第一个音源（支持 44100、48000、96000）；App 音源按系统默认输出设备的采样率算。
-- `monitors` 把到达虚拟设备的全部声音同时送到硬件输出：`from` 是虚拟设备的通道，`to` 是硬件输出的通道。该硬件的采样率必须与虚拟设备相同，否则日志里会报错并等待。没有音源的虚拟设备，采样率跟随它的第一个监听设备。监听话筒时注意音箱的声学反馈。
-- Pass-Thru：任何 App 把虚拟设备选作输出，其他 App 就能从它的输入读到同样的声音，并与配置的音源相加。这由驱动完成，引擎没有运行时也有效。
-- 配置文件就是完整的设备清单：不在其中的虚拟设备会在启动时被移除。
+- A source has either `device` (a hardware input: its UID, its name, or a unique part of its name) or `app` (a bundle identifier). An app's helper processes are captured with it. An app source has 2 channels.
+- `mute: true` silences the captured app on the speakers.
+- Channels are numbered from 1. `gainDB` defaults to 0 and may be at most +24.
+- Several sources into one device are summed.
+- In `monitors`, `from` is a channel of the virtual device and `to` a channel of the hardware output.
+- `"enabled": false` keeps a device from being created.
+- A virtual device runs at the sample rate of its first source (44100, 48000 or 96000 Hz); an app source counts as the default output device's rate; a device without sources follows its first monitor. Hardware at a different rate is reported and waited for, never pitch-shifted.
+- The config is the complete device list: virtual devices not in it are removed.
 
-## 运行
+## Command-line tool
 
-```bash
-scripts/install-app.sh
-```
+`engine/.build/release/patchbay`:
 
-这会把 `build/Patchbay.app` 复制到"应用程序"文件夹并启动它，之后可以从 Mac 的 App 列表里打开；不需要密码，每次重新编译后再运行一次。只想临时运行可以直接 `open build/Patchbay.app`。
+| Command | Purpose |
+|---|---|
+| `status` | Whether the driver is loaded, and its virtual devices |
+| `list` | Every audio device on the Mac |
+| `apps` | Apps that can be used as a source, by bundle identifier |
+| `meter <device> [seconds]` | Input level of a device |
+| `selftest` | Loops a tone through temporary virtual devices and checks levels |
+| `run [--config PATH]` | Runs a config in the foreground without the app |
+| `add`, `remove` | Add or remove a virtual device directly |
 
-应用没有 Dock 图标，常驻菜单栏；关掉窗口后接线继续工作，从菜单栏图标可以重新打开窗口、开关各个设备、设置登录时启动或退出。
+Do not use `run` while the app is running. Started from a terminal, app sources may read silence because macOS attributes the capture permission to the terminal.
 
-窗口左侧是虚拟设备列表（每个有开关，下方 + / − 新建和删除），右侧是接线板：
+## How it works
 
-- 三列：音源、虚拟设备、监听。音源和监听用各自标题旁的 + 添加。
-- 从音源右侧的圆点拖到设备通道左侧的圆点，连一条线；从设备通道右侧的圆点拖到监听输出的圆点，把声音送去监听。
-- 点一条线，在窗口底部调它的增益或删除它。
-- 每个音源和监听卡片上有状态点（绿：运行中；橙：在等待，原因写在下面）和电平条。
-- 改动立即生效并写入配置文件，不需要重启；没改动的连线不会中断。
+- **Driver** (`driver/`, C++17, libASPL): an AudioServerPlugIn. Each virtual device is a loopback: what clients play into its output comes back on its input through a ring buffer. The device list is a custom property on the plug-in object, set by the app and persisted by the driver.
+- **Engine** (`engine/Sources/PatchbayCore`, Swift): one route per source or monitor. A route joins both ends in a private aggregate device, with the hardware as clock master and drift compensation on the other side, and mixes in a single IO callback. App sources use Core Audio process taps.
+- **App** (`engine/Sources/PatchbayApp`, SwiftUI): owns the config file and one engine.
 
-第一次运行时 macOS 会询问麦克风和"录制系统音频"权限。没有运行过 `scripts/signing-setup.sh` 时，每次重新编译后会再问一次。弹窗没有回答之前，接线不会开始，系统里新开的音频流也会等待，所以看到弹窗请尽快回答。日志在 `~/Library/Logs/Patchbay/patchbay.log`。
+Design notes and per-phase plans are in [docs/development](docs/development) (mostly Chinese).
 
-音源拔掉、采样率变化、App 退出重开后都会自动恢复。
+## Known limitations
 
-命令行工具 `engine/.build/release/patchbay`：`status`、`list`、`apps`、`add`、`remove`、`meter <设备>`、`selftest`、`run`（不开界面、在终端里前台按配置文件运行；不要和应用同时运行。这样运行时 App 音源可能拿不到权限而只读到静音）。
+- The driver's control property does not check who is calling: any process running as you can add or remove Patchbay's virtual devices.
+- Renaming a device, changing its channel count, or a source changing sample rate recreates the device under the same UID. Apps using it may need to reselect it.
+- Changing a wire or its gain restarts that one source's route, with a short gap in its sound.
+- A hardware monitor must run at the virtual device's sample rate; there is no resampling.
+- Only 44.1, 48 and 96 kHz; at most 16 channels per device and 32 devices.
+- Level meters show the first destination channel only.
+- Not verified yet: runs longer than a few minutes under measurement, monitors on devices other than the one it was built with, Pass-Thru with third-party apps.
+- No effects, no recording, no notarized build.
 
-配置文件也可以手工编辑，应用启动时读取；应用运行期间以界面为准。`"enabled": false` 的设备不会被创建。
+## License
+
+[MIT](LICENSE). Built on [libASPL](https://github.com/gavv/libASPL) (MIT), which is downloaded at build time and not included in this repository.

@@ -1,14 +1,12 @@
 # Patchbay 阶段 1（固定设备 + 命令行引擎）Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** 系统里出现一个名为 `58A Mono (Patchbay)` 的 2 通道虚拟设备，命令行引擎把 SSL 12 输入 1 实时送进它的两个通道，会议软件可选它当麦克风。
 
 **Architecture:** C++17 驱动基于 libASPL，提供一个回环设备（写入输出的声音出现在输入）。Swift 命令行引擎建一个私有聚合设备（SSL 12 为主时钟，虚拟设备开漂移补偿），在一个 IOProc 里按混音矩阵把硬件输入写到虚拟设备输出。
 
 **Tech Stack:** C++17、libASPL v3.1.2、CMake；Swift 6、SwiftPM、Core Audio HAL C API、XCTest。
 
-**Spec:** `docs/superpowers/specs/2026-11-29-patchbay-design.md`
+**Spec:** `docs/development/specs/2026-11-29-patchbay-design.md`
 
 ## Global Constraints
 
@@ -16,9 +14,9 @@
 - 驱动 bundle 名 `Patchbay.driver`，标识 `local.patchbay.driver`，安装到 `/Library/Audio/Plug-Ins/HAL/`。
 - 采样率 44100 / 48000 / 96000，默认 48000；通道数 1 到 16，阶段 1 固定为 2。
 - 实时线程（驱动 IO 回调、引擎 IOProc）里不分配内存、不加锁、不打日志。
-- 不改 SSL 360 设置，不动 Loopback 的 `ARK.driver` 和它的设备。
+- 不改 SSL 360 设置，不动机器上其他虚拟音频软件的驱动和设备。
 - 需要 sudo 的步骤只出现在 `scripts/install.sh` 和 `scripts/uninstall.sh`，由用户本人运行。
-- 不使用 Loopback 的名字、界面、图标、代码。
+- 不使用任何现有同类产品的名字、界面、图标、代码。
 
 ## Review Focus
 

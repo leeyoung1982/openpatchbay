@@ -4,7 +4,7 @@
 
 **Architecture:** `Route` takes a `Source`: `.device(uid:)` as before, or `.app(name:processes:mute:)`, which creates a Core Audio process tap (stereo mix-down of the app's audio processes) and joins it with the destination in a private aggregate device whose clock master is the destination. The runner polls the app's process set every 2 s and rebuilds the route when it changes.
 
-**Spec:** `docs/superpowers/specs/2026-11-29-patchbay-design.md` (phase 3).
+**Spec:** `docs/development/specs/2026-11-29-patchbay-design.md` (phase 3).
 
 ## Findings from the spike (these drove the design)
 

@@ -1,0 +1,144 @@
+# Patchbay
+
+macOS 虚拟音频接线工具：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
+
+[English](README.md)
+
+## 先看这里
+
+- **需要自己编译。** 没有签名公证过的安装包：你在自己的 Mac 上编译驱动和应用，用管理员密码安装驱动。
+- **它会安装一个系统音频驱动。** 音频驱动出问题会影响全机的声音。两个脚本可以脱身：`sudo scripts/recover.sh` 重启音频服务，`sudo scripts/uninstall.sh` 移除驱动。
+- **只在一台机器上测试过**：macOS 26、Apple 芯片、Xcode 27。应用需要 macOS 14.4 或更新（进程音频捕获接口）。
+- 依赖它之前请先看文末的"已知限制"。
+
+## 功能
+
+- 虚拟设备：运行时新建、改名、改通道数（1 到 16）、删除，不需要密码，不影响其他设备，重启后保留。
+- 音源：任意硬件输入的任意通道；任意正在运行的 App 的声音，可选在捕获时不从扬声器出声。
+- 连线：音源通道到设备通道任意映射，每条线单独增益。
+- 监听：把到达虚拟设备的声音同时送到硬件输出。
+- Pass-Thru：App 把虚拟设备选作输出，其他 App 从它的输入读到同样的声音，Patchbay 没运行时也有效。
+- 菜单栏应用加接线窗口，改动即时生效，没改动的连线不中断。
+- 设备拔插、采样率变化、被捕获的 App 退出重开后自动恢复。
+
+设计说明和各阶段计划在 [docs/development](docs/development)。
+
+## 安装
+
+需要 Xcode 命令行工具和 cmake。
+
+```bash
+scripts/signing-setup.sh
+```
+
+```bash
+scripts/build.sh
+```
+
+```bash
+sudo scripts/install.sh
+```
+
+```bash
+scripts/install-app.sh
+```
+
+`signing-setup.sh` 可选但建议运行（不需要密码）：它在 `~/Library/Application Support/Patchbay/signing/` 建一个独立的钥匙串并加入钥匙串搜索列表，里面放一个自签名证书，之后 `build.sh` 用它给应用签名，重新编译后 macOS 不会再反复询问权限。`build.sh` 会在编译时下载 [libASPL](https://github.com/gavv/libASPL) v3.1.2。
+
+安装会重启系统音频服务，全机声音中断一两秒。音频卡住时：`sudo scripts/recover.sh`。
+
+彻底卸载：`sudo scripts/uninstall.sh`，删除 `/Applications/Patchbay.app` 和 `~/Library/Application Support/Patchbay`，如果建过签名钥匙串，在"钥匙串访问"里移除 `patchbay-signing`。
+
+## 配置
+
+配置文件在 `~/Library/Application Support/Patchbay/config.json`，`patchbay example` 打印一份示例：
+
+```json
+{
+  "devices": [
+    {
+      "uid": "local.patchbay.device.mic",
+      "name": "My Mic",
+      "channels": 2,
+      "sources": [
+        {
+          "device": "USB Interface",
+          "wires": [
+            { "from": 1, "to": 1 },
+            { "from": 1, "to": 2, "gainDB": -3 }
+          ]
+        },
+        {
+          "app": "com.apple.Music",
+          "mute": false,
+          "wires": [
+            { "from": 1, "to": 1, "gainDB": -6 },
+            { "from": 2, "to": 2, "gainDB": -6 }
+          ]
+        }
+      ],
+      "monitors": [
+        {
+          "device": "MacBook Pro Speakers",
+          "wires": [
+            { "from": 1, "to": 1 },
+            { "from": 2, "to": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 每个音源写 `device`（硬件输入）或 `app`（某个 App 的声音）之一。
+- `device` 可以写设备的 UID、名字，或名字中唯一的一段。
+- `app` 写 App 的 bundle identifier，`patchbay apps` 列出当前可用的。App 的辅助进程（如 `com.google.Chrome.helper`）会一并捕获。App 音源固定为 2 个通道。
+- `mute` 为 true 时，被捕获的 App 不再从扬声器出声。
+- 通道号从 1 开始；`gainDB` 省略时为 0。
+- 一个虚拟设备可以有多个音源，声音相加。
+- 虚拟设备的采样率跟随它第一个音源（支持 44100、48000、96000）；App 音源按系统默认输出设备的采样率算。
+- `monitors` 把到达虚拟设备的全部声音同时送到硬件输出：`from` 是虚拟设备的通道，`to` 是硬件输出的通道。该硬件的采样率必须与虚拟设备相同，否则日志里会报错并等待。没有音源的虚拟设备，采样率跟随它的第一个监听设备。监听话筒时注意音箱的声学反馈。
+- Pass-Thru：任何 App 把虚拟设备选作输出，其他 App 就能从它的输入读到同样的声音，并与配置的音源相加。这由驱动完成，引擎没有运行时也有效。
+- 配置文件就是完整的设备清单：不在其中的虚拟设备会在启动时被移除。
+
+## 运行
+
+```bash
+scripts/install-app.sh
+```
+
+这会把 `build/Patchbay.app` 复制到"应用程序"文件夹并启动它，之后可以从 Mac 的 App 列表里打开；不需要密码，每次重新编译后再运行一次。只想临时运行可以直接 `open build/Patchbay.app`。
+
+应用没有 Dock 图标，常驻菜单栏；关掉窗口后接线继续工作，从菜单栏图标可以重新打开窗口、开关各个设备、设置登录时启动或退出。
+
+窗口左侧是虚拟设备列表（每个有开关，下方 + / − 新建和删除），右侧是接线板：
+
+- 三列：音源、虚拟设备、监听。音源和监听用各自标题旁的 + 添加。
+- 从音源右侧的圆点拖到设备通道左侧的圆点，连一条线；从设备通道右侧的圆点拖到监听输出的圆点，把声音送去监听。
+- 点一条线，在窗口底部调它的增益或删除它。
+- 每个音源和监听卡片上有状态点（绿：运行中；橙：在等待，原因写在下面）和电平条。
+- 改动立即生效并写入配置文件，不需要重启；没改动的连线不会中断。
+
+第一次运行时 macOS 会询问麦克风和"录制系统音频"权限。没有运行过 `scripts/signing-setup.sh` 时，每次重新编译后会再问一次。弹窗没有回答之前，接线不会开始，系统里新开的音频流也会等待，所以看到弹窗请尽快回答。日志在 `~/Library/Logs/Patchbay/patchbay.log`。
+
+音源拔掉、采样率变化、App 退出重开后都会自动恢复。
+
+命令行工具 `engine/.build/release/patchbay`：`status`、`list`、`apps`、`add`、`remove`、`meter <设备>`、`selftest`、`run`（不开界面、在终端里前台按配置文件运行；不要和应用同时运行。这样运行时 App 音源可能拿不到权限而只读到静音）。
+
+配置文件也可以手工编辑，应用启动时读取；应用运行期间以界面为准。`"enabled": false` 的设备不会被创建。
+
+## 已知限制
+
+- 驱动的控制属性不检查调用方：以你的身份运行的任何进程都能增删 Patchbay 的虚拟设备。
+- 改名、改通道数，或音源改采样率，会以同一个 UID 重建设备，正在使用它的 App 可能需要重新选择。
+- 改一条线或它的增益会重启那一个音源的路由，它的声音有短暂间断。
+- 监听用的硬件必须与虚拟设备同采样率，没有重采样。
+- 只支持 44.1、48、96 kHz；每个设备最多 16 通道，最多 32 个设备。
+- 电平条只显示目的端的第一个通道。
+- 尚未验证：有测量的长时间连续运行、在其他硬件上做监听、第三方 App 的 Pass-Thru。
+- 没有效果器、录音功能，也没有公证过的安装包。
+
+## 许可证
+
+[MIT](LICENSE)。基于 [libASPL](https://github.com/gavv/libASPL)（MIT），编译时下载，不包含在本仓库中。

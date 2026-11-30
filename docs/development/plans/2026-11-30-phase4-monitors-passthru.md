@@ -4,7 +4,7 @@
 
 **Architecture:** A monitor is a `Route` in the other direction: the virtual device's input (which carries everything that reaches the device, engine sources and Pass-Thru apps alike) is the source, a hardware output is the destination, and the hardware is the clock master with drift compensation on the virtual device. Pass-Thru needs no new code: every Patchbay device is already a loopback inside the driver with mixing enabled, so this phase only verifies and documents it. The driver is not changed, so no reinstall.
 
-**Spec:** `docs/superpowers/specs/2026-11-29-patchbay-design.md` (phase 4).
+**Spec:** `docs/development/specs/2026-11-29-patchbay-design.md` (phase 4).
 
 ## Global Constraints
 
