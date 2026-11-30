@@ -62,6 +62,9 @@ public final class Route {
             try startIO(source: source, dest: dest, matrix: matrix)
             watch(source.id, kAudioDevicePropertyDeviceIsAlive, reason: "\(source.name) was disconnected")
             watch(dest.id, kAudioDevicePropertyDeviceIsAlive, reason: "\(dest.name) was removed")
+            // The destination has one fixed rate, so the route must be rebuilt at the new one.
+            watch(source.id, kAudioDevicePropertyNominalSampleRate,
+                  reason: "\(source.name) changed sample rate")
             watch(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyServiceRestarted,
                   reason: "the system audio service restarted")
         } catch {
