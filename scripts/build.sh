@@ -24,7 +24,16 @@ app=build/Patchbay.app
 mkdir -p "${app}/Contents/MacOS"
 cp engine/Info.plist "${app}/Contents/Info.plist"
 cp engine/.build/release/PatchbayApp "${app}/Contents/MacOS/Patchbay"
-xattr -dr com.apple.quarantine "${app}" 2>/dev/null || true
-codesign --force --sign - "${app}" 2>/dev/null
+xattr -cr "${app}"
+# A fixed identity (scripts/signing-setup.sh) keeps the permissions macOS
+# granted across rebuilds; without it the app is ad-hoc signed and macOS asks
+# again after every build.
+signing="${HOME}/Library/Application Support/Patchbay/signing"
+if [ -f "${signing}/patchbay-signing.keychain-db" ]; then
+    security unlock-keychain -p "$(cat "${signing}/password")" "${signing}/patchbay-signing.keychain-db"
+    codesign --force --sign "Patchbay Local Signing" "${app}" 2>/dev/null
+else
+    codesign --force --sign - "${app}" 2>/dev/null
+fi
 
 echo "built: build/driver/Patchbay.driver, ${app}"

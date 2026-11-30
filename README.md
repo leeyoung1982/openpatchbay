@@ -18,6 +18,8 @@ scripts/build.sh
 sudo scripts/install.sh
 ```
 
+建议再运行一次 `scripts/signing-setup.sh`（不需要密码）：它在 `~/Library/Application Support/Patchbay/signing/` 建一个独立的钥匙串，里面放一个自签名证书，之后 `build.sh` 用它给应用签名，重新编译后 macOS 不会再反复询问权限。
+
 安装会重启系统音频服务，全机声音中断一两秒。卸载：`sudo scripts/uninstall.sh`。音频卡住时：`sudo scripts/recover.sh`。
 
 ## 配置
@@ -89,7 +91,7 @@ open build/Patchbay.app
 - 每个音源和监听卡片上有状态点（绿：运行中；橙：在等待，原因写在下面）和电平条。
 - 改动立即生效并写入配置文件，不需要重启；没改动的连线不会中断。
 
-第一次运行时 macOS 会询问麦克风和"录制系统音频"权限；每次重新编译后会再问一次（没有开发者证书时的限制）。弹窗没有回答之前，接线不会开始，系统里新开的音频流也会等待，所以看到弹窗请尽快回答。日志在 `~/Library/Logs/Patchbay/patchbay.log`。
+第一次运行时 macOS 会询问麦克风和"录制系统音频"权限。没有运行过 `scripts/signing-setup.sh` 时，每次重新编译后会再问一次。弹窗没有回答之前，接线不会开始，系统里新开的音频流也会等待，所以看到弹窗请尽快回答。日志在 `~/Library/Logs/Patchbay/patchbay.log`。
 
 音源拔掉、采样率变化、App 退出重开后都会自动恢复。
 
