@@ -1,0 +1,258 @@
+import AppKit
+import PatchbayCore
+import ServiceManagement
+import SwiftUI
+
+struct HardwareDevice: Equatable, Identifiable {
+    var uid: String
+    var name: String
+    var inputs: Int
+    var outputs: Int
+    var id: String { uid }
+}
+
+struct AppChoice: Equatable, Identifiable {
+    var bundleID: String
+    var name: String
+    var id: String { bundleID }
+}
+
+enum WireRef: Hashable {
+    case source(Int, Int)
+    case monitor(Int, Int)
+}
+
+/// Link states and levels, refreshed ten times a second. Kept apart from
+/// `AppModel` so that only the small status views redraw at that rate.
+final class Meters: ObservableObject {
+    @Published var links: [Engine.Link: Engine.Status] = [:]
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var config = Config(devices: [])
+    @Published var selection: String?
+    @Published var selectedWire: WireRef?
+    @Published var hardware: [HardwareDevice] = []
+    @Published var apps: [AppChoice] = []
+    @Published var message: String?
+    @Published var engineProblem: String?
+    @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    let meters = Meters()
+    let engine = Engine()
+    private let path: String
+    private var appNames: [String: String] = [:]
+    private var timers: [Timer] = []
+
+    /// `live` is false in layout tests: nothing is routed and no timers run.
+    init(path: String = Config.defaultPath, live: Bool = true) {
+        self.path = path
+        if FileManager.default.fileExists(atPath: path) {
+            do {
+                config = try Config.load(path)
+            } catch {
+                // Keep the unreadable file: the first save would otherwise replace it.
+                try? FileManager.default.copyItem(atPath: path, toPath: path + ".unreadable")
+                message = "配置文件读不出来，已另存为 config.json.unreadable：\(error)"
+            }
+        }
+        selection = config.devices.first?.uid
+        guard live else { return }
+        engine.apply(config)
+        refreshHardware()
+
+        timers.append(Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshStatus() }
+        })
+        timers.append(Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshHardware() }
+        })
+    }
+
+    var deviceIndex: Int? {
+        config.devices.firstIndex { $0.uid == selection }
+    }
+
+    /// Validates, saves and applies the config. On a validation error nothing is saved.
+    func commit() {
+        do {
+            try config.save(path)
+            engine.apply(config)
+            message = nil
+        } catch {
+            message = "\(error)"
+        }
+    }
+
+    private func refreshStatus() {
+        let snapshot = engine.snapshot()
+        meters.links = snapshot.links
+        if engineProblem != snapshot.problem { engineProblem = snapshot.problem }
+    }
+
+    private func refreshHardware() {
+        DispatchQueue.global(qos: .utility).async {
+            let found = ((try? AudioHardware.allDevices()) ?? [])
+                .filter { !$0.uid.hasPrefix("local.patchbay.") }
+                .map { HardwareDevice(uid: $0.uid, name: $0.name, inputs: $0.inputChannels, outputs: $0.outputChannels) }
+                .sorted { $0.name < $1.name }
+            DispatchQueue.main.async {
+                if self.hardware != found { self.hardware = found }
+            }
+        }
+        let running = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app in app.bundleIdentifier.map { AppChoice(bundleID: $0, name: app.localizedName ?? $0) } }
+            .filter { $0.bundleID != Bundle.main.bundleIdentifier }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        if apps != running { apps = running }
+    }
+
+    /// The connected device a config entry refers to, with the engine's matching rules.
+    func hardware(matching query: String) -> HardwareDevice? {
+        if let exact = hardware.first(where: { $0.uid == query }) { return exact }
+        let sameName = hardware.filter { $0.name == query }
+        if sameName.count == 1 { return sameName[0] }
+        let matches = hardware.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
+    func appName(_ bundleID: String) -> String {
+        if let name = appNames[bundleID] { return name }
+        var name = bundleID
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        }
+        appNames[bundleID] = name
+        return name
+    }
+
+    /// Names are easier to read in the config; the UID is used when a name is ambiguous.
+    private func reference(_ device: HardwareDevice) -> String {
+        hardware.filter { $0.name.localizedCaseInsensitiveContains(device.name) }.count == 1 ? device.name : device.uid
+    }
+
+    // MARK: Editing
+
+    func addDevice() {
+        var number = config.devices.count + 1
+        while config.devices.contains(where: { $0.name == "虚拟设备 \(number)" }) { number += 1 }
+        let device = DeviceConfig(uid: "local.patchbay.device." + UUID().uuidString.lowercased(),
+                                  name: "虚拟设备 \(number)")
+        config.devices.append(device)
+        selection = device.uid
+        selectedWire = nil
+        commit()
+    }
+
+    func removeDevice(uid: String) {
+        config.devices.removeAll { $0.uid == uid }
+        if selection == uid { selection = config.devices.first?.uid }
+        selectedWire = nil
+        commit()
+    }
+
+    func rename(_ d: Int, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != config.devices[d].name else { return }
+        config.devices[d].name = trimmed
+        commit()
+    }
+
+    func setChannels(_ d: Int, _ channels: Int) {
+        config.devices[d].channels = channels
+        for s in config.devices[d].sources.indices {
+            config.devices[d].sources[s].wires.removeAll { $0.to > channels }
+        }
+        for m in config.devices[d].monitors.indices {
+            config.devices[d].monitors[m].wires.removeAll { $0.from > channels }
+        }
+        selectedWire = nil
+        commit()
+    }
+
+    func addSource(_ d: Int, device: HardwareDevice) {
+        config.devices[d].sources.append(SourceConfig(device: reference(device), wires: []))
+        commit()
+    }
+
+    func addSource(_ d: Int, app: AppChoice) {
+        let wires = (1...min(2, config.devices[d].channels)).map { WireConfig(from: $0, to: $0) }
+        config.devices[d].sources.append(SourceConfig(app: app.bundleID, wires: wires))
+        commit()
+    }
+
+    func removeSource(_ d: Int, _ s: Int) {
+        config.devices[d].sources.remove(at: s)
+        selectedWire = nil
+        commit()
+    }
+
+    /// A new monitor starts without wires, so nothing reaches the speakers until the user connects it.
+    func addMonitor(_ d: Int, device: HardwareDevice) {
+        config.devices[d].monitors.append(MonitorConfig(device: reference(device), wires: []))
+        commit()
+    }
+
+    func removeMonitor(_ d: Int, _ m: Int) {
+        config.devices[d].monitors.remove(at: m)
+        selectedWire = nil
+        commit()
+    }
+
+    func connect(_ d: Int, source s: Int, from: Int, to: Int) {
+        guard !config.devices[d].sources[s].wires.contains(where: { $0.from == from && $0.to == to }) else { return }
+        config.devices[d].sources[s].wires.append(WireConfig(from: from, to: to))
+        selectedWire = .source(s, config.devices[d].sources[s].wires.count - 1)
+        commit()
+    }
+
+    func connect(_ d: Int, monitor m: Int, from: Int, to: Int) {
+        guard !config.devices[d].monitors[m].wires.contains(where: { $0.from == from && $0.to == to }) else { return }
+        config.devices[d].monitors[m].wires.append(WireConfig(from: from, to: to))
+        selectedWire = .monitor(m, config.devices[d].monitors[m].wires.count - 1)
+        commit()
+    }
+
+    func wire(_ d: Int, _ ref: WireRef) -> WireConfig? {
+        let device = config.devices[d]
+        switch ref {
+        case let .source(s, w):
+            return device.sources.indices.contains(s) && device.sources[s].wires.indices.contains(w)
+                ? device.sources[s].wires[w] : nil
+        case let .monitor(m, w):
+            return device.monitors.indices.contains(m) && device.monitors[m].wires.indices.contains(w)
+                ? device.monitors[m].wires[w] : nil
+        }
+    }
+
+    /// Changes the gain in memory; `commit` applies it.
+    func setGain(_ d: Int, _ ref: WireRef, _ gainDB: Double) {
+        guard wire(d, ref) != nil else { return }
+        switch ref {
+        case let .source(s, w): config.devices[d].sources[s].wires[w].gainDB = gainDB
+        case let .monitor(m, w): config.devices[d].monitors[m].wires[w].gainDB = gainDB
+        }
+    }
+
+    func removeWire(_ d: Int, _ ref: WireRef) {
+        guard wire(d, ref) != nil else { return }
+        switch ref {
+        case let .source(s, w): config.devices[d].sources[s].wires.remove(at: w)
+        case let .monitor(m, w): config.devices[d].monitors[m].wires.remove(at: w)
+        }
+        selectedWire = nil
+        commit()
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            message = nil
+        } catch {
+            message = "设置登录时启动失败：\(error.localizedDescription)"
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}

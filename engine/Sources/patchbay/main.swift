@@ -219,181 +219,31 @@ func meter(_ args: [String]) throws {
     io.stop()
 }
 
-/// Makes the driver's device list match the config. A device follows the sample
-/// rate of its first connected source, or without sources its first connected
-/// monitor; otherwise it keeps the rate it has.
-func syncDevices(_ config: Config) throws {
-    let existing = try DriverControl.devices()
-    let wanted = config.devices.map { device -> VirtualDevice in
-        var rate = existing.first { $0.uid == device.uid }?.sampleRate ?? 48000
-        let rates = device.sources.isEmpty
-            ? device.monitors.map { try? AudioHardware.find($0.device).sampleRate }
-            // An app plays at the rate of the output device, normally the default one.
-            : device.sources.map { source in
-                source.device.map { try? AudioHardware.find($0).sampleRate }
-                    ?? (try? AudioHardware.defaultOutputSampleRate())
-            }
-        if let found = rates.compactMap({ $0 }).first,
-           VirtualDevice.supportedSampleRates.contains(Int(found)) {
-            rate = Int(found)
-        }
-        return VirtualDevice(uid: device.uid, name: device.name, channels: device.channels, sampleRate: rate)
-    }
-    if wanted == existing { return }
-    try DriverControl.setDevices(wanted)
-    Thread.sleep(forTimeInterval: 1)
-    for device in wanted {
-        try DriverControl.waitForDevice(uid: device.uid, present: true)
-    }
-    for device in existing where !wanted.contains(where: { $0.uid == device.uid }) {
-        print("removed \(device.name): not in the config")
-    }
-}
-
 func run(_ args: [String]) throws {
     let path = option("--config", in: args) ?? Config.defaultPath
     let config = try Config.load(path)
-
-    /// `source` indexes the device's sources, or its monitors when `monitor` is set.
-    struct Key: Hashable {
-        var device: Int
-        var source: Int
-        var monitor = false
-    }
-    var keys: [Key] = []
-    for (d, device) in config.devices.enumerated() {
-        for s in device.sources.indices { keys.append(Key(device: d, source: s)) }
-        for m in device.monitors.indices { keys.append(Key(device: d, source: m, monitor: true)) }
-    }
-
     setvbuf(stdout, nil, _IOLBF, 0)
-    var routes: [Key: Route] = [:]
-    var lastProblem: [Key: String] = [:]
-    var tapped: [Key: [AudioObjectID]] = [:]
-    let lock = NSLock()
+    let engine = Engine()
 
     signal(SIGINT, SIG_IGN)
     signal(SIGTERM, SIG_IGN)
     let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
         let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
         source.setEventHandler {
-            lock.lock(); routes.values.forEach { $0.stop() }; lock.unlock()
+            engine.stop()
             print("\nstopped")
             exit(0)
         }
         source.resume()
         return source
     }
-    _ = signals
 
     print("config: \(path)")
-    while true {
-        lock.lock()
-        let missing = keys.filter { routes[$0] == nil }
-        lock.unlock()
-
-        if !missing.isEmpty {
-            do {
-                try syncDevices(config)
-            } catch {
-                print("waiting: \(error)")
-                Thread.sleep(forTimeInterval: 2)
-                continue
-            }
-        }
-
-        for key in missing where key.monitor {
-            let device = config.devices[key.device]
-            let monitor = device.monitors[key.source]
-            do {
-                let output = try AudioHardware.find(monitor.device)
-                if config.devices.contains(where: { $0.uid == output.uid }) {
-                    throw AudioError("a monitor must be a hardware output, not a Patchbay device")
-                }
-                let route = Route(source: .device(uid: device.uid), destUID: output.uid,
-                                  wires: monitor.wires.map(\.wire), clockIsDest: true)
-                route.onStopped = { reason in
-                    print("\(device.name) -> \(output.name) stopped: \(reason); will retry")
-                    lock.lock(); routes[key] = nil; lock.unlock()
-                }
-                try route.start()
-                lock.lock(); routes[key] = route; lock.unlock()
-                lastProblem[key] = nil
-                print("monitoring \(device.name) -> \(output.name), \(monitor.wires.count) wire(s)")
-            } catch {
-                let problem = "\(device.name) -> \(monitor.device): \(error)"
-                if lastProblem[key] != problem {
-                    print("waiting: \(problem)")
-                    lastProblem[key] = problem
-                }
-            }
-        }
-
-        for key in missing where !key.monitor {
-            let device = config.devices[key.device]
-            let sourceConfig = device.sources[key.source]
-            do {
-                let source: Route.Source
-                let name: String
-                var rate = ""
-                if let query = sourceConfig.device {
-                    let found = try AudioHardware.find(query)
-                    source = .device(uid: found.uid)
-                    name = found.name
-                    rate = " at \(Int(found.sampleRate)) Hz"
-                } else {
-                    let app = sourceConfig.app ?? ""
-                    let processes = try AudioHardware.processObjects(bundleID: app)
-                    if processes.isEmpty { throw AudioError("the app is not running") }
-                    source = .app(name: app, processes: processes, mute: sourceConfig.mute)
-                    name = app
-                    tapped[key] = processes
-                }
-                let route = Route(source: source, destUID: device.uid, wires: sourceConfig.wires.map(\.wire))
-                route.onStopped = { reason in
-                    print("\(name) -> \(device.name) stopped: \(reason); will retry")
-                    lock.lock(); routes[key] = nil; lock.unlock()
-                }
-                try route.start()
-                lock.lock(); routes[key] = route; lock.unlock()
-                lastProblem[key] = nil
-                print("routing \(name) -> \(device.name)\(rate), \(sourceConfig.wires.count) wire(s)")
-            } catch {
-                let problem = "\(sourceConfig.label) -> \(device.name): \(error)"
-                if lastProblem[key] != problem {
-                    print("waiting: \(problem)")
-                    lastProblem[key] = problem
-                }
-            }
-        }
-
-        Thread.sleep(forTimeInterval: 2)
-
-        // An app's audio processes come and go (helpers, relaunches); follow them.
-        for key in keys where !key.monitor {
-            guard let app = config.devices[key.device].sources[key.source].app else { continue }
-            lock.lock()
-            let route = routes[key]
-            lock.unlock()
-            guard let route, let now = try? AudioHardware.processObjects(bundleID: app),
-                  now != tapped[key]
-            else { continue }
-            route.stop()
-            lock.lock(); routes[key] = nil; lock.unlock()
-            print("\(app): its audio processes changed; reconnecting")
-        }
-    }
+    engine.apply(config)
+    withExtendedLifetime(signals) { dispatchMain() }
 }
 
-var args = Array(CommandLine.arguments.dropFirst())
-if args.isEmpty && Bundle.main.bundlePath.hasSuffix(".app") {
-    let logs = NSHomeDirectory() + "/Library/Logs/Patchbay"
-    try? FileManager.default.createDirectory(atPath: logs, withIntermediateDirectories: true)
-    freopen(logs + "/patchbay.log", "a", stdout)
-    freopen(logs + "/patchbay.log", "a", stderr)
-    print("--- started \(Date())")
-    args = ["run"]
-}
+let args = Array(CommandLine.arguments.dropFirst())
 do {
     switch args.first {
     case "status": try status()

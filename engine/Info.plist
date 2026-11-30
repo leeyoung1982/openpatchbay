@@ -11,16 +11,16 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.0</string>
+    <string>0.5.0</string>
     <key>CFBundleVersion</key>
-    <string>0.3.0</string>
+    <string>0.5.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.4</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Patchbay sends the sound of the apps named in your config into virtual audio devices.</string>
+    <string>Patchbay sends the sound of the apps you choose into virtual audio devices.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Patchbay sends the audio inputs named in your config into virtual audio devices.</string>
+    <string>Patchbay sends the audio inputs you choose into virtual audio devices.</string>
 </dict>
 </plist>

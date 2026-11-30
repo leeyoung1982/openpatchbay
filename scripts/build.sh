@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds build/driver/Patchbay.driver (ad-hoc signed), the driver unit tests,
-# the engine command-line tool, and build/Patchbay.app (the engine as an app).
+# the engine command-line tool, and build/Patchbay.app (the app with the engine inside).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,12 +18,12 @@ build/driver/device-list-test
 
 swift build --package-path engine -c release 2>&1 | tail -3
 
-# The engine as an app: macOS only grants app-audio capture to something with
-# its own identity and usage descriptions, not to a bare command-line tool.
+# macOS only grants app-audio capture to something with its own identity and
+# usage descriptions, not to a bare command-line tool.
 app=build/Patchbay.app
 mkdir -p "${app}/Contents/MacOS"
 cp engine/Info.plist "${app}/Contents/Info.plist"
-cp engine/.build/release/patchbay "${app}/Contents/MacOS/Patchbay"
+cp engine/.build/release/PatchbayApp "${app}/Contents/MacOS/Patchbay"
 xattr -dr com.apple.quarantine "${app}" 2>/dev/null || true
 codesign --force --sign - "${app}" 2>/dev/null
 

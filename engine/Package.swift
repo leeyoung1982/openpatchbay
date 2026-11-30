@@ -7,10 +7,13 @@ let package = Package(
     products: [
         .library(name: "PatchbayCore", targets: ["PatchbayCore"]),
         .executable(name: "patchbay", targets: ["patchbay"]),
+        .executable(name: "PatchbayApp", targets: ["PatchbayApp"]),
     ],
     targets: [
         .target(name: "PatchbayCore"),
         .executableTarget(name: "patchbay", dependencies: ["PatchbayCore"]),
+        .executableTarget(name: "PatchbayApp", dependencies: ["PatchbayCore"]),
         .testTarget(name: "PatchbayCoreTests", dependencies: ["PatchbayCore"]),
+        .testTarget(name: "PatchbayAppTests", dependencies: ["PatchbayApp"]),
     ]
 )

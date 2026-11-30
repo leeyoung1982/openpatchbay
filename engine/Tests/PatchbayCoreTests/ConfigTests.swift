@@ -117,6 +117,20 @@ final class ConfigTests: XCTestCase {
         XCTAssertThrowsError(try config.validate())
     }
 
+    func testSaveAndLoadRoundTrip() throws {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", channels: 4, sources: [
+            SourceConfig(device: "SSL 12", wires: [WireConfig(from: 1, to: 2, gainDB: -3)]),
+            SourceConfig(app: "x.y", mute: true, wires: []),
+        ], monitors: [MonitorConfig(device: "Out", wires: [WireConfig(from: 4, to: 1)])], enabled: false)])
+        let path = NSTemporaryDirectory() + "patchbay-test-\(UUID().uuidString)/config.json"
+        try config.save(path)
+        XCTAssertEqual(try Config.load(path), config)
+    }
+
+    func testEnabledDefaultsToTrue() throws {
+        XCTAssertTrue(try decode(#"{"devices":[{"uid":"a","name":"A"}]}"#).devices[0].enabled)
+    }
+
     func testExampleIsValid() throws {
         try decode(Config.example).validate()
     }

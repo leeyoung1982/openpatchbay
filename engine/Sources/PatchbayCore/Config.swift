@@ -79,9 +79,12 @@ public struct DeviceConfig: Codable, Equatable {
     public var channels: Int
     public var sources: [SourceConfig]
     public var monitors: [MonitorConfig]
+    /// A disabled device is not created and none of its wiring runs.
+    public var enabled: Bool
 
     public init(uid: String, name: String, channels: Int = 2, sources: [SourceConfig] = [],
-                monitors: [MonitorConfig] = []) {
+                monitors: [MonitorConfig] = [], enabled: Bool = true) {
+        self.enabled = enabled
         self.uid = uid
         self.name = name
         self.channels = channels
@@ -96,6 +99,7 @@ public struct DeviceConfig: Codable, Equatable {
         channels = try c.decodeIfPresent(Int.self, forKey: .channels) ?? 2
         sources = try c.decodeIfPresent([SourceConfig].self, forKey: .sources) ?? []
         monitors = try c.decodeIfPresent([MonitorConfig].self, forKey: .monitors) ?? []
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     }
 }
 
@@ -151,6 +155,15 @@ public struct Config: Codable, Equatable {
         }
         try config.validate()
         return config
+    }
+
+    public func save(_ path: String) throws {
+        try validate()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        try FileManager.default.createDirectory(
+            atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try encoder.encode(self).write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
     public func validate() throws {
