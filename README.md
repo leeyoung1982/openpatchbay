@@ -10,7 +10,8 @@ Typical use: take input 1 of a 16-input USB interface, present it as a stereo "m
 
 - **Build it yourself.** There is no signed, notarized download. You compile the driver and the app on your own Mac and install the driver with your admin password.
 - **It installs a system audio driver.** A faulty audio driver can disturb sound for the whole Mac. Two scripts get you out: `sudo scripts/recover.sh` restarts the audio service, `sudo scripts/uninstall.sh` removes the driver.
-- **Tested on one machine**: macOS 26 on Apple silicon, Xcode 27. The app needs macOS 14.4 or later (process taps). Other setups are untried.
+- **macOS only.** Windows and Linux are not supported and not planned: the driver, the engine and the app are all built on macOS-only frameworks.
+- **Supported versions**: built for macOS 14.4 or later (process taps need it), so macOS 14.4+ (Sonoma), 15 (Sequoia) and 26 (Tahoe) are expected to work. Only macOS 26 on Apple silicon with Xcode 27 has actually been tested; older versions in that range and Intel Macs are untried. macOS 14.3 and earlier cannot run it.
 - See [Known limitations](#known-limitations) before relying on it.
 
 ## What it does
