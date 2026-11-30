@@ -1,0 +1,58 @@
+import XCTest
+@testable import PatchbayCore
+
+final class ConfigTests: XCTestCase {
+    private func decode(_ json: String) throws -> Config {
+        try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+    }
+
+    func testDecodesWithDefaults() throws {
+        let config = try decode("""
+        {"devices":[{"uid":"a","name":"A","sources":[{"device":"SSL 12","wires":[{"from":1,"to":2}]}]},
+                    {"uid":"b","name":"B","channels":4}]}
+        """)
+        XCTAssertEqual(config.devices[0].channels, 2)
+        XCTAssertEqual(config.devices[0].sources[0].wires[0], WireConfig(from: 1, to: 2, gainDB: 0))
+        XCTAssertEqual(config.devices[1].channels, 4)
+        XCTAssertEqual(config.devices[1].sources, [])
+        try config.validate()
+    }
+
+    func testZeroDBIsUnityGain() {
+        XCTAssertEqual(WireConfig(from: 1, to: 2, gainDB: 0).wire,
+                       Wire(sourceChannel: 0, destChannel: 1, gain: 1))
+    }
+
+    func testMinusSixDBHalves() {
+        XCTAssertEqual(WireConfig(from: 1, to: 1, gainDB: -6).wire.gain, 0.501, accuracy: 0.001)
+    }
+
+    func testRejectsDuplicateUID() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A"), DeviceConfig(uid: "a", name: "B")])
+        XCTAssertThrowsError(try config.validate())
+    }
+
+    func testRejectsEmptyName() {
+        XCTAssertThrowsError(try Config(devices: [DeviceConfig(uid: "a", name: "")]).validate())
+    }
+
+    func testRejectsWireBeyondDeviceChannels() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", channels: 2, sources: [
+            SourceConfig(device: "SSL 12", wires: [WireConfig(from: 1, to: 3)]),
+        ])])
+        XCTAssertThrowsError(try config.validate()) { error in
+            XCTAssertTrue("\(error)".contains("A: wire 1 -> 3"))
+        }
+    }
+
+    func testRejectsChannelZero() {
+        let config = Config(devices: [DeviceConfig(uid: "a", name: "A", sources: [
+            SourceConfig(device: "SSL 12", wires: [WireConfig(from: 0, to: 1)]),
+        ])])
+        XCTAssertThrowsError(try config.validate())
+    }
+
+    func testExampleIsValid() throws {
+        try decode(Config.example).validate()
+    }
+}

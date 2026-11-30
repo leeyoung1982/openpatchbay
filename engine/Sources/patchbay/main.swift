@@ -10,8 +10,8 @@ usage:
   patchbay remove <uid or name>
   patchbay selftest                                loop a tone through a temporary virtual device
   patchbay meter <device> [seconds]                show the input level of a device
-  patchbay run --source <device> --channel N --dest <device>
-                                                   send one input channel to every channel of a virtual device
+  patchbay run [--config PATH]                     create the devices in the config and keep their wiring running
+  patchbay example                                 print an example config
 """
 
 func fail(_ message: String) -> Never {
@@ -121,10 +121,46 @@ func selftest() throws {
         print("FAIL: input is not silent after the writer stopped")
         ok = false
     }
+    if try !wiringSelftest(before: before + [spec], sourceUID: uid) { ok = false }
     try DriverControl.setDevices(before)
     try DriverControl.waitForDevice(uid: uid, present: false)
     if !ok { exit(1) }
     print("PASS")
+}
+
+/// Tone into one virtual device, a Route with a single half-gain wire into a second one.
+func wiringSelftest(before: [VirtualDevice], sourceUID: String) throws -> Bool {
+    let destUID = "local.patchbay.selftest.dest"
+    try DriverControl.setDevices(before + [
+        VirtualDevice(uid: destUID, name: "Patchbay Selftest Dest", channels: 2, sampleRate: 48000),
+    ])
+    try DriverControl.waitForDevice(uid: destUID, present: true)
+    guard let source = try AudioHardware.device(uid: sourceUID),
+          let dest = try AudioHardware.device(uid: destUID)
+    else { fail("selftest devices vanished") }
+
+    let level = LevelMeter()
+    let reader = try Probe.inputMeter(deviceID: dest.id, meter: level)
+    let tone = try Probe.sineOutput(deviceID: source.id, sampleRate: source.sampleRate)
+    let route = Route(sourceUID: sourceUID, destUID: destUID,
+                      wires: [Wire(sourceChannel: 0, destChannel: 0, gain: 0.5)])
+    try reader.start()
+    try tone.start()
+    try route.start()
+    Thread.sleep(forTimeInterval: 1)
+    _ = level.take()
+    Thread.sleep(forTimeInterval: 1.5)
+    let result = level.take()
+    route.stop()
+    tone.stop()
+    reader.stop()
+
+    print(String(format: "wiring: rms %.3f (expect about 0.175)", result.rms))
+    if abs(result.rms - 0.175) > 0.03 {
+        print("FAIL: one half-gain wire did not arrive at the expected level")
+        return false
+    }
+    return true
 }
 
 func meter(_ args: [String]) throws {
@@ -145,78 +181,106 @@ func meter(_ args: [String]) throws {
     io.stop()
 }
 
+/// Makes the driver's device list match the config. A device follows the sample
+/// rate of its first connected source; otherwise it keeps the rate it has.
+func syncDevices(_ config: Config) throws {
+    let existing = try DriverControl.devices()
+    let wanted = config.devices.map { device -> VirtualDevice in
+        var rate = existing.first { $0.uid == device.uid }?.sampleRate ?? 48000
+        for source in device.sources {
+            guard let found = try? AudioHardware.find(source.device) else { continue }
+            if VirtualDevice.supportedSampleRates.contains(Int(found.sampleRate)) {
+                rate = Int(found.sampleRate)
+            }
+            break
+        }
+        return VirtualDevice(uid: device.uid, name: device.name, channels: device.channels, sampleRate: rate)
+    }
+    if wanted == existing { return }
+    try DriverControl.setDevices(wanted)
+    Thread.sleep(forTimeInterval: 1)
+    for device in wanted {
+        try DriverControl.waitForDevice(uid: device.uid, present: true)
+    }
+    for device in existing where !wanted.contains(where: { $0.uid == device.uid }) {
+        print("removed \(device.name): not in the config")
+    }
+}
+
 func run(_ args: [String]) throws {
-    guard let sourceQuery = option("--source", in: args),
-          let destQuery = option("--dest", in: args),
-          let channel = Int(option("--channel", in: args) ?? "")
-    else { fail("run needs --source, --channel and --dest") }
+    let path = option("--config", in: args) ?? Config.defaultPath
+    let config = try Config.load(path)
+
+    struct Key: Hashable {
+        var device: Int
+        var source: Int
+    }
+    var keys: [Key] = []
+    for (d, device) in config.devices.enumerated() {
+        for s in device.sources.indices { keys.append(Key(device: d, source: s)) }
+    }
 
     setvbuf(stdout, nil, _IOLBF, 0)
-    var current: Route?
-    var announcedWaiting = false
+    var routes: [Key: Route] = [:]
+    var lastProblem: [Key: String] = [:]
     let lock = NSLock()
 
     signal(SIGINT, SIG_IGN)
-    let sigint = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-    sigint.setEventHandler {
-        lock.lock(); current?.stop(); lock.unlock()
-        print("\nstopped")
-        exit(0)
+    signal(SIGTERM, SIG_IGN)
+    let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+        source.setEventHandler {
+            lock.lock(); routes.values.forEach { $0.stop() }; lock.unlock()
+            print("\nstopped")
+            exit(0)
+        }
+        source.resume()
+        return source
     }
-    sigint.resume()
+    _ = signals
 
+    print("config: \(path)")
     while true {
         lock.lock()
-        let running = current != nil
+        let missing = keys.filter { routes[$0] == nil }
         lock.unlock()
 
-        if !running {
+        if !missing.isEmpty {
             do {
-                let source = try AudioHardware.find(sourceQuery)
-                var dest = try AudioHardware.find(destQuery)
+                try syncDevices(config)
+            } catch {
+                print("waiting: \(error)")
+                Thread.sleep(forTimeInterval: 2)
+                continue
+            }
+        }
 
-                // A virtual device has one fixed rate; follow the hardware.
-                if dest.sampleRate != source.sampleRate,
-                   var devices = try? DriverControl.devices(),
-                   let i = devices.firstIndex(where: { $0.uid == dest.uid }) {
-                    devices[i].sampleRate = Int(source.sampleRate)
-                    try DriverControl.setDevices(devices)
-                    Thread.sleep(forTimeInterval: 1)
-                    try DriverControl.waitForDevice(uid: dest.uid, present: true)
-                    dest = try AudioHardware.find(dest.uid)
-                    print("\(dest.name) switched to \(Int(dest.sampleRate)) Hz to follow \(source.name)")
-                }
-
-                let wires = (0..<dest.outputChannels).map {
-                    Wire(sourceChannel: channel - 1, destChannel: $0)
-                }
-                let route = Route(sourceUID: source.uid, destUID: dest.uid, wires: wires)
+        for key in missing {
+            let device = config.devices[key.device]
+            let sourceConfig = device.sources[key.source]
+            do {
+                let source = try AudioHardware.find(sourceConfig.device)
+                let route = Route(sourceUID: source.uid, destUID: device.uid,
+                                  wires: sourceConfig.wires.map(\.wire))
                 route.onStopped = { reason in
-                    print("route stopped: \(reason); will retry")
-                    lock.lock(); current = nil; lock.unlock()
+                    print("\(source.name) -> \(device.name) stopped: \(reason); will retry")
+                    lock.lock(); routes[key] = nil; lock.unlock()
                 }
                 try route.start()
-                lock.lock(); current = route; lock.unlock()
-                announcedWaiting = false
-                print("routing \(source.name) input \(channel) -> \(dest.name) at \(Int(source.sampleRate)) Hz (Ctrl-C to stop)")
-            } catch let error as MixError {
-                fail(error.description)
+                lock.lock(); routes[key] = route; lock.unlock()
+                lastProblem[key] = nil
+                print("routing \(source.name) -> \(device.name) at \(Int(source.sampleRate)) Hz, "
+                    + "\(sourceConfig.wires.count) wire(s)")
             } catch {
-                if !announcedWaiting {
-                    print("waiting: \(error)")
-                    announcedWaiting = true
+                let problem = "\(sourceConfig.device) -> \(device.name): \(error)"
+                if lastProblem[key] != problem {
+                    print("waiting: \(problem)")
+                    lastProblem[key] = problem
                 }
             }
         }
 
         Thread.sleep(forTimeInterval: 2)
-        lock.lock()
-        if let route = current, isatty(STDOUT_FILENO) != 0 {
-            let l = route.meter.take()
-            print("level: peak \(db(Double(l.peak)))", terminator: "\r")
-            fflush(stdout)
-        }
-        lock.unlock()
     }
 }
 
@@ -230,6 +294,7 @@ do {
     case "selftest": try selftest()
     case "meter": try meter(Array(args.dropFirst()))
     case "run": try run(Array(args.dropFirst()))
+    case "example": print(Config.example); print("\ndefault location: \(Config.defaultPath)")
     default:
         print(usage)
         exit(args.isEmpty ? 0 : 1)
