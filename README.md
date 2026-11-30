@@ -78,8 +78,10 @@ sudo scripts/install.sh
 ## 运行
 
 ```bash
-open build/Patchbay.app
+scripts/install-app.sh
 ```
+
+这会把 `build/Patchbay.app` 复制到"应用程序"文件夹并启动它，之后可以从 Mac 的 App 列表里打开；不需要密码，每次重新编译后再运行一次。只想临时运行可以直接 `open build/Patchbay.app`。
 
 应用没有 Dock 图标，常驻菜单栏；关掉窗口后接线继续工作，从菜单栏图标可以重新打开窗口、开关各个设备、设置登录时启动或退出。
 
