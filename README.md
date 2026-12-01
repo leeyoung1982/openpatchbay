@@ -69,6 +69,18 @@ A new monitor starts without wires, so nothing reaches your speakers until you c
 
 The log is at `~/Library/Logs/Patchbay/patchbay.log`.
 
+## Recording a call: notes from use
+
+Setup these come from: a meeting app takes a Patchbay device as its microphone, and a DAW records the audio interface directly (the microphone input on one track, the interface's loopback of computer playback on another).
+
+- **Let the DAW use the interface, not a virtual device.** It then records every input and does not depend on Patchbay running.
+- **"They hear me fine" says nothing about your recorded level.** Meeting apps raise a quiet microphone automatically; the DAW records the raw preamp level. Set the preamp on the interface while watching the DAW's meter: speech peaking mostly around -18 dBFS, loudest moments under -6 dBFS. Control software for an interface usually changes only the monitor mix, not the recorded level.
+- **A voice with wide dynamics will still average low** at a safe peak level. Make up the difference when mixing rather than with more preamp gain.
+- **A digital loopback track needs no headroom.** It is a copy of what the apps played, so recording it lower gains nothing; turn it down in the mix. Samples at full scale in it usually left the app that way.
+- **Two apps playing into the same loopback are summed** and can clip for real. Lower one of them in its own player, or capture them separately.
+- **An app's output volume slider may be greyed out.** That happens when the output device is an interface without computer-controlled volume; use the interface's monitor knob.
+- **After deleting a virtual device, an app that had it selected can fail to start audio** (a DAW may report a missing driver and lock its device menus). Quit and reopen that app, then pick a device.
+
 ## Config file
 
 The app stores everything in `~/Library/Application Support/Patchbay/config.json`. You can edit it by hand while the app is not running.
