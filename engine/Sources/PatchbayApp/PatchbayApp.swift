@@ -8,6 +8,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The wiring keeps running from the menu bar after the window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    // Leaves the Dock and the app switcher once no ordinary window is left
+    // (the menu bar item's own windows cannot become main).
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            let closing = note.object as? NSWindow
+            DispatchQueue.main.async {
+                if !NSApp.windows.contains(where: { $0 !== closing && $0.isVisible && $0.canBecomeMain }) {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         engine?.stop()
         print("stopped")
@@ -38,9 +51,7 @@ struct PatchbayApp: App {
                     // In the Dock and the app switcher only while the window is open.
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
-                }
-                .onDisappear { NSApp.setActivationPolicy(.accessory) }
-        }
+                }        }
         .defaultSize(width: 1040, height: 640)
 
         MenuBarExtra("Patchbay", systemImage: "cable.connector.horizontal") {
