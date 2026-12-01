@@ -12,6 +12,10 @@ cmake -S driver -B build/driver -DCMAKE_BUILD_TYPE=Release \
     -DLIBASPL_SOURCE_DIR="$(pwd)/build/libASPL" -Wno-author > build/cmake.log
 cmake --build build/driver -j "$(sysctl -n hw.logicalcpu)" >> build/cmake.log 2>&1 \
     || { tail -40 build/cmake.log; exit 1; }
+# cmake signs only when it relinks; a change to Info.plist alone (a version
+# bump) would leave a stale signature, and the audio service refuses the driver.
+codesign --force -s - build/driver/Patchbay.driver
+codesign --verify build/driver/Patchbay.driver
 
 build/driver/ring-buffer-test
 build/driver/device-list-test

@@ -13,6 +13,9 @@ if [ ! -d build/driver/Patchbay.driver ]; then
     exit 1
 fi
 
+codesign --verify build/driver/Patchbay.driver \
+    || { echo "The built driver's signature is invalid; run scripts/build.sh again. Nothing was changed."; exit 1; }
+
 dest="/Library/Audio/Plug-Ins/HAL/Patchbay.driver"
 rm -rf "${dest}"
 cp -R build/driver/Patchbay.driver "${dest}"
