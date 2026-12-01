@@ -8,9 +8,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The wiring keeps running from the menu bar after the window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    // Leaves the Dock and the app switcher once no ordinary window is left
-    // (the menu bar item's own windows cannot become main).
+    // In the Dock and the app switcher while an ordinary window is open, and
+    // out of them once none is left (the menu bar item's own windows cannot
+    // become main).
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            if (note.object as? NSWindow)?.canBecomeMain == true {
+                NSApp.setActivationPolicy(.regular)
+            }
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             let closing = note.object as? NSWindow
             DispatchQueue.main.async {
