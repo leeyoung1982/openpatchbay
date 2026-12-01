@@ -45,7 +45,7 @@ scripts/install-app.sh
 ```
 
 - `signing-setup.sh` is optional but recommended, and needs no password. It creates a self-signed code-signing certificate in its own keychain under `~/Library/Application Support/Patchbay/signing/` and adds that keychain to your search list. `build.sh` then signs the app with it, so macOS keeps the permissions you granted across rebuilds. Without it the app is ad-hoc signed and macOS asks again after every build.
-- `build.sh` fetches [libASPL](https://github.com/gavv/libASPL) v3.1.2, builds the driver and its tests, the command-line tool and `build/Patchbay.app`.
+- `build.sh` fetches [libASPL](https://github.com/gavv/libASPL) v3.1.2, builds the driver and its tests, the command-line tool and `build/app.noindex/Patchbay.app`.
 - `install.sh` copies the driver to `/Library/Audio/Plug-Ins/HAL/` and restarts the system audio service; all sound stops for a second or two.
 - `install-app.sh` copies the app to `/Applications` and starts it. Run it again after each rebuild.
 
