@@ -35,8 +35,11 @@ struct PatchbayApp: App {
                 .environmentObject(model)
                 .onAppear {
                     delegate.engine = model.engine
+                    // In the Dock and the app switcher only while the window is open.
+                    NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
                 }
+                .onDisappear { NSApp.setActivationPolicy(.accessory) }
         }
         .defaultSize(width: 1040, height: 640)
 
