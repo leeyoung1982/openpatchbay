@@ -108,6 +108,18 @@ public final class Engine {
     }
 
     private func tick() {
+        // An app's audio processes come and go (helpers, relaunches). Only a new
+        // process needs a new capture; one that left is simply silent. Dropped
+        // here, the link is started again below, in the same pass.
+        for (link, processes) in tapped {
+            guard case let .source(source) = definitions[link], let app = source.app,
+                  let now = try? AudioHardware.processObjects(bundleID: app),
+                  now.isEmpty || !Set(now).isSubset(of: processes)
+            else { continue }
+            drop(link)
+            log("\(app): its audio processes changed; reconnecting")
+        }
+
         lock.lock()
         let missing = definitions.keys.filter { routes[$0] == nil }
         lock.unlock()
@@ -123,15 +135,6 @@ public final class Engine {
             }
         }
         for link in missing { start(link) }
-
-        // An app's audio processes come and go (helpers, relaunches); follow them.
-        for (link, processes) in tapped {
-            guard case let .source(source) = definitions[link], let app = source.app,
-                  let now = try? AudioHardware.processObjects(bundleID: app), now != processes
-            else { continue }
-            drop(link)
-            log("\(app): its audio processes changed; reconnecting")
-        }
     }
 
     private func setSyncProblem(_ problem: String?) {

@@ -48,18 +48,21 @@ final class AppModel: ObservableObject {
     /// `live` is false in layout tests: nothing is routed and no timers run.
     init(path: String = Config.defaultPath, live: Bool = true) {
         self.path = path
+        var readable = true
         if FileManager.default.fileExists(atPath: path) {
             do {
                 config = try Config.load(path)
             } catch {
+                readable = false
                 // Keep the unreadable file: the first save would otherwise replace it.
                 try? FileManager.default.copyItem(atPath: path, toPath: path + ".unreadable")
-                message = "配置文件读不出来，已另存为 config.json.unreadable：\(error)"
+                message = "配置文件读不出来，已另存为 config.json.unreadable。现有虚拟设备保持不动，接线未启动：\(error)"
             }
         }
         selection = config.devices.first?.uid
         guard live else { return }
-        engine.apply(config)
+        // An empty config would remove every virtual device from the apps using them.
+        if readable { engine.apply(config) }
         refreshHardware()
 
         timers.append(Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
