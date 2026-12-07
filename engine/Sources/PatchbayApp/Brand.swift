@@ -14,26 +14,24 @@ enum Brand {
         return image
     }()
 
-    static let mascot = Bundle.main.url(forResource: "oops", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+    static let favicon = Bundle.main.url(forResource: "favicon", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
 }
 
-/// The studio's endorsement mark. The mascot always sits on warm paper, also in dark mode.
+/// The studio's endorsement mark. The favicon carries its own warm paper tile.
 struct CraftedByButea: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 6) {
-            if let mascot = Brand.mascot {
-                Image(nsImage: mascot).resizable().scaledToFit()
-                    .padding(2)
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(Brand.paper))
+            if let favicon = Brand.favicon {
+                Image(nsImage: favicon).resizable()
+                    .frame(width: 24, height: 24)
             }
             Text("Crafted by Butea")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(scheme == .dark ? Brand.paper : Brand.charcoal)
         }
-        .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 3)
+        .padding(.leading, 3).padding(.trailing, 10).padding(.vertical, 3)
         .background(Capsule().fill(scheme == .dark ? Brand.charcoal : Brand.paper))
         .overlay(Capsule().stroke(Color.primary.opacity(0.12)))
         .fixedSize()

@@ -174,4 +174,4 @@ Design notes and per-phase plans are in [docs/development](docs/development) (mo
 
 ## License
 
-The code is [MIT](LICENSE). The Butea Studio name and the oOps artwork (the app icon, the menu bar icon, `engine/Resources/oops.png` and `docs/brand/`) are not covered by that license; replace them if you publish a modified version. Built on [libASPL](https://github.com/gavv/libASPL) (MIT), which is downloaded at build time and not included in this repository.
+The code is [MIT](LICENSE). The Butea Studio name and the oOps artwork (the app icon, the menu bar icon, `engine/Resources/favicon.png` and `docs/brand/`) are not covered by that license; replace them if you publish a modified version. Built on [libASPL](https://github.com/gavv/libASPL) (MIT), which is downloaded at build time and not included in this repository.

@@ -159,4 +159,4 @@ scripts/install-app.sh
 
 ## 许可证
 
-代码采用 [MIT](LICENSE) 许可。Butea Studio 名称和 oOps 图形（App 图标、菜单栏图标、`engine/Resources/oops.png` 和 `docs/brand/`）不在该许可范围内；发布修改版时请替换。基于 [libASPL](https://github.com/gavv/libASPL)（MIT），编译时下载，不包含在本仓库中。
+代码采用 [MIT](LICENSE) 许可。Butea Studio 名称和 oOps 图形（App 图标、菜单栏图标、`engine/Resources/favicon.png` 和 `docs/brand/`）不在该许可范围内；发布修改版时请替换。基于 [libASPL](https://github.com/gavv/libASPL)（MIT），编译时下载，不包含在本仓库中。
