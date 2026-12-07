@@ -1,6 +1,11 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/butea-readme-banner-dark.png">
+  <img alt="Butea Studio" src="docs/brand/butea-readme-banner-light.png" width="100%">
+</picture>
+
 # Patchbay
 
-macOS 虚拟音频接线工具：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
+macOS 虚拟音频接线工具，Butea Studio 出品：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
 
 [English](README.md)
 
@@ -154,4 +159,4 @@ scripts/install-app.sh
 
 ## 许可证
 
-[MIT](LICENSE)。基于 [libASPL](https://github.com/gavv/libASPL)（MIT），编译时下载，不包含在本仓库中。
+代码采用 [MIT](LICENSE) 许可。Butea Studio 名称和 oOps 图形（App 图标、菜单栏图标、`engine/Resources/oops.png` 和 `docs/brand/`）不在该许可范围内；发布修改版时请替换。基于 [libASPL](https://github.com/gavv/libASPL)（MIT），编译时下载，不包含在本仓库中。

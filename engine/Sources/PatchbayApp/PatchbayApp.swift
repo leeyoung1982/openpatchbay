@@ -57,11 +57,19 @@ struct PatchbayApp: App {
                     // In the Dock and the app switcher only while the window is open.
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
-                }        }
+                }
+                .tint(Brand.flame)
+        }
         .defaultSize(width: 1040, height: 640)
 
-        MenuBarExtra("Patchbay", systemImage: "cable.connector.horizontal") {
+        MenuBarExtra {
             MenuContent().environmentObject(model)
+        } label: {
+            if let icon = Brand.menuBarIcon {
+                Image(nsImage: icon)
+            } else {
+                Image(systemName: "cable.connector.horizontal")
+            }
         }
     }
 }

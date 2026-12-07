@@ -29,6 +29,8 @@ app=build/app.noindex/Patchbay.app
 mkdir -p "${app}/Contents/MacOS"
 cp engine/Info.plist "${app}/Contents/Info.plist"
 cp engine/.build/release/PatchbayApp "${app}/Contents/MacOS/Patchbay"
+mkdir -p "${app}/Contents/Resources"
+cp engine/Resources/* "${app}/Contents/Resources/"
 xattr -cr "${app}"
 # A fixed identity (scripts/signing-setup.sh) keeps the permissions macOS
 # granted across rebuilds; without it the app is ad-hoc signed and macOS asks

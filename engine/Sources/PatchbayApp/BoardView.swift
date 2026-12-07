@@ -87,6 +87,7 @@ struct BoardView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            CraftedByButea()
         }
         .font(.callout)
         .padding(.horizontal, 16)
@@ -332,7 +333,7 @@ struct BoardCanvas: View {
             }
             if let drag, let start = points[drag.from] {
                 curve(start, drag.to)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                    .stroke(Brand.flame, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                     .allowsHitTesting(false)
             }
             // Drag handles sit on top of the ports a wire can start from.

@@ -1,8 +1,13 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/butea-readme-banner-dark.png">
+  <img alt="Butea Studio" src="docs/brand/butea-readme-banner-light.png" width="100%">
+</picture>
+
 # Patchbay
 
 [中文说明](README.zh-CN.md)
 
-A virtual audio patching tool for macOS. It combines hardware input channels and the sound of individual apps into named virtual devices that meeting and recording software can use as a microphone.
+A virtual audio patching tool for macOS, crafted by Butea Studio. It combines hardware input channels and the sound of individual apps into named virtual devices that meeting and recording software can use as a microphone.
 
 Typical use: take input 1 of a 16-input USB interface, present it as a stereo "microphone" for a video-call app, mix in the sound of a music player, and listen to the result on headphones, while a DAW keeps recording the interface directly.
 
@@ -169,4 +174,4 @@ Design notes and per-phase plans are in [docs/development](docs/development) (mo
 
 ## License
 
-[MIT](LICENSE). Built on [libASPL](https://github.com/gavv/libASPL) (MIT), which is downloaded at build time and not included in this repository.
+The code is [MIT](LICENSE). The Butea Studio name and the oOps artwork (the app icon, the menu bar icon, `engine/Resources/oops.png` and `docs/brand/`) are not covered by that license; replace them if you publish a modified version. Built on [libASPL](https://github.com/gavv/libASPL) (MIT), which is downloaded at build time and not included in this repository.
