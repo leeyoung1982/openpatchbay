@@ -20,10 +20,11 @@ codesign --verify build/driver/Patchbay.driver
 build/driver/ring-buffer-test
 build/driver/device-list-test
 
+# Linked afresh every time: a build has reported success while leaving a
+# binary from before the last change in place.
+rm -f engine/.build/out/Products/Release/PatchbayApp
 swift build --package-path engine -c release 2>&1 | tail -3
-# The build has reported success while leaving an old binary in place.
-stale="$(find engine/Sources -name '*.swift' -newer engine/.build/release/PatchbayApp | head -1)"
-[ -z "${stale}" ] || { echo "engine/.build/release/PatchbayApp is older than ${stale}; run the build again"; exit 1; }
+[ -x engine/.build/release/PatchbayApp ] || { echo "the build left no engine/.build/release/PatchbayApp"; exit 1; }
 
 # macOS only grants app-audio capture to something with its own identity and
 # usage descriptions, not to a bare command-line tool.
