@@ -226,7 +226,9 @@ public final class Route {
             guard frames != Int.max, frames > 0 else { return }
 
             matrix.mix(source: srcRefs, dest: dstRefs, frames: frames)
-            meter.add(dstRefs[0].samples, stride: dstRefs[0].stride, frames: frames)
+            for c in 0..<dstCount {
+                meter.add(dstRefs[c].samples, stride: dstRefs[c].stride, frames: frames)
+            }
         }
         try io?.start()
     }
