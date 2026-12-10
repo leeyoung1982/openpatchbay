@@ -56,7 +56,8 @@ final class AppModel: ObservableObject {
                 readable = false
                 // Keep the unreadable file: the first save would otherwise replace it.
                 try? FileManager.default.copyItem(atPath: path, toPath: path + ".unreadable")
-                message = "配置文件读不出来，已另存为 config.json.unreadable。现有虚拟设备保持不动，接线未启动：\(error)"
+                let detail = (error as? AudioError)?.message.localized() ?? "\(error)"
+                message = String(localized: "The config file could not be read; a copy was saved as config.json.unreadable. Existing virtual devices are left alone and no wiring was started: \(detail)")
             }
         }
         selection = config.devices.first?.uid
@@ -84,14 +85,15 @@ final class AppModel: ObservableObject {
             engine.apply(config)
             message = nil
         } catch {
-            message = "\(error)"
+            message = (error as? AudioError)?.message.localized() ?? "\(error)"
         }
     }
 
     private func refreshStatus() {
         let snapshot = engine.snapshot()
         meters.links = snapshot.links
-        if engineProblem != snapshot.problem { engineProblem = snapshot.problem }
+        let problem = snapshot.problem?.localized()
+        if engineProblem != problem { engineProblem = problem }
     }
 
     private func refreshHardware() {
@@ -140,9 +142,9 @@ final class AppModel: ObservableObject {
 
     func addDevice() {
         var number = config.devices.count + 1
-        while config.devices.contains(where: { $0.name == "虚拟设备 \(number)" }) { number += 1 }
+        while config.devices.contains(where: { $0.name == String(localized: "Virtual Device \(number)") }) { number += 1 }
         let device = DeviceConfig(uid: "local.patchbay.device." + UUID().uuidString.lowercased(),
-                                  name: "虚拟设备 \(number)")
+                                  name: String(localized: "Virtual Device \(number)"))
         config.devices.append(device)
         selection = device.uid
         selectedWire = nil
@@ -259,7 +261,7 @@ final class AppModel: ObservableObject {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             message = nil
         } catch {
-            message = "设置登录时启动失败：\(error.localizedDescription)"
+            message = String(localized: "Could not change launch at login: \(error.localizedDescription)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }

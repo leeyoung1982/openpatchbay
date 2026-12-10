@@ -81,9 +81,9 @@ struct BoardView: View {
                     .frame(maxWidth: 260)
                 Text(String(format: "%+.1f dB", wire.gainDB)).monospacedDigit().frame(width: 70, alignment: .trailing)
                 Button("0 dB") { model.setGain(d, ref, 0); model.commit() }
-                Button("删除连线", role: .destructive) { model.removeWire(d, ref) }
+                Button("Delete Wire", role: .destructive) { model.removeWire(d, ref) }
             } else {
-                Text("从音源右侧的圆点拖到设备通道来连线；从设备右侧的圆点拖到监听输出。点一条线可以调增益或删除。")
+                Text("Drag from the dot on the right of a source to a device channel to connect them; drag from the dot on the right of the device to a monitor output. Click a wire to change its gain or delete it.")
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -100,10 +100,10 @@ struct BoardView: View {
             let source = device.sources[s]
             let name = source.app.map { model.appName($0) }
                 ?? source.device.flatMap { model.hardware(matching: $0)?.name } ?? source.label
-            return "\(name) \(wire.from) → 通道 \(wire.to)"
+            return String(localized: "\(name) \(wire.from) → Channel \(wire.to)")
         case let .monitor(m, _):
             let monitor = device.monitors[m]
-            return "通道 \(wire.from) → \(model.hardware(matching: monitor.device)?.name ?? monitor.device) \(wire.to)"
+            return String(localized: "Channel \(wire.from) → \(model.hardware(matching: monitor.device)?.name ?? monitor.device) \(wire.to)")
         }
     }
 }
@@ -137,15 +137,15 @@ struct BoardCanvas: View {
     private var sourcesColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("音源").font(.headline)
+                Text("Sources").font(.headline)
                 Spacer()
                 Menu {
-                    Section("硬件输入") {
+                    Section("Hardware Inputs") {
                         ForEach(model.hardware.filter { $0.inputs > 0 }) { hw in
-                            Button("\(hw.name)（\(hw.inputs) 路）") { model.addSource(d, device: hw) }
+                            Button("\(hw.name) (\(hw.inputs) ch)") { model.addSource(d, device: hw) }
                         }
                     }
-                    Section("正在运行的 App") {
+                    Section("Running Apps") {
                         ForEach(model.apps) { app in
                             Button(app.name) { model.addSource(d, app: app) }
                         }
@@ -157,7 +157,7 @@ struct BoardCanvas: View {
                 sourceCard(s)
             }
             if device.sources.isEmpty {
-                Text("还没有音源。别的 App 把这个设备选作输出时，声音也会进来。")
+                Text("No sources yet. Sound also arrives when another app selects this device as its output.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -178,7 +178,7 @@ struct BoardCanvas: View {
                     .fontWeight(.medium).lineLimit(1)
                 Spacer()
                 Button { model.removeSource(d, s) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help("移除这个音源")
+                    .buttonStyle(.borderless).help("Remove this source")
             }
             .padding(.horizontal, 12)
             LinkStatus(meters: model.meters,
@@ -186,7 +186,7 @@ struct BoardCanvas: View {
                        enabled: device.enabled)
                 .padding(.horizontal, 12)
             if source.app != nil {
-                Toggle("捕获时不从扬声器出声", isOn: Binding(
+                Toggle("Silence on speakers while captured", isOn: Binding(
                     get: { source.mute },
                     set: { model.config.devices[d].sources[s].mute = $0; model.commit() }))
                     .font(.caption).controlSize(.small)
@@ -195,7 +195,7 @@ struct BoardCanvas: View {
             ForEach(1...channels, id: \.self) { ch in
                 HStack {
                     Spacer()
-                    Text(source.app != nil ? (ch == 1 ? "左" : "右") : "输入 \(ch)")
+                    Text(source.app != nil ? (ch == 1 ? LocalizedStringKey("Left") : "Right") : "Input \(ch)")
                         .font(.callout).foregroundStyle(.secondary)
                     PortDot(port: .source(s, ch), color: color,
                             connected: source.wires.contains { $0.from == ch })
@@ -207,22 +207,22 @@ struct BoardCanvas: View {
 
     private var deviceColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("虚拟设备").font(.headline)
+            Text("Virtual Device").font(.headline)
             Card {
-                TextField("名称", text: $name)
+                TextField("Name", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit {
                         model.rename(d, to: name)
                         name = device.name
                     }
                     .padding(.horizontal, 12)
-                Stepper("\(device.channels) 个通道", value: Binding(
+                Stepper("Channels: \(device.channels)", value: Binding(
                     get: { device.channels }, set: { model.setChannels(d, $0) }), in: 1...16)
                     .font(.callout)
                     .padding(.horizontal, 12)
-                Picker("采样率", selection: Binding(
+                Picker("Sample Rate", selection: Binding(
                     get: { device.sampleRate }, set: { model.setSampleRate(d, $0) })) {
-                    Text("跟随音源").tag(Int?.none)
+                    Text("Follow Source").tag(Int?.none)
                     ForEach(VirtualDevice.supportedSampleRates, id: \.self) { rate in
                         Text(rate % 1000 == 0 ? "\(rate / 1000) kHz" : "\(Double(rate) / 1000, specifier: "%.1f") kHz")
                             .tag(Int?.some(rate))
@@ -236,7 +236,7 @@ struct BoardCanvas: View {
                                 connected: device.sources.contains { $0.wires.contains { $0.to == ch } })
                             .offset(x: -6)
                         Spacer()
-                        Text("通道 \(ch)").font(.callout)
+                        Text("Channel \(ch)").font(.callout)
                         Spacer()
                         PortDot(port: .deviceOut(ch), color: monitorColor,
                                 connected: device.monitors.contains { $0.wires.contains { $0.from == ch } })
@@ -244,7 +244,7 @@ struct BoardCanvas: View {
                     }
                 }
             }
-            Text("改名后按回车生效。改名或改通道数会让设备短暂消失再出现。")
+            Text("Press Return to apply a new name. Renaming or changing the channel count makes the device disappear briefly and come back.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .frame(width: columnWidth)
@@ -253,11 +253,11 @@ struct BoardCanvas: View {
     private var monitorsColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("监听").font(.headline)
+                Text("Monitors").font(.headline)
                 Spacer()
                 Menu {
                     ForEach(model.hardware.filter { $0.outputs > 0 }) { hw in
-                        Button("\(hw.name)（\(hw.outputs) 路）") { model.addMonitor(d, device: hw) }
+                        Button("\(hw.name) (\(hw.outputs) ch)") { model.addMonitor(d, device: hw) }
                     }
                 } label: { Image(systemName: "plus") }
                     .menuStyle(.borderlessButton).fixedSize()
@@ -266,7 +266,7 @@ struct BoardCanvas: View {
                 monitorCard(m)
             }
             if device.monitors.isEmpty {
-                Text("监听把这个设备的声音同时送到音箱或耳机。监听话筒时小心啸叫。")
+                Text("A monitor also plays this device's sound on speakers or headphones. Watch out for feedback when monitoring a microphone.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -283,7 +283,7 @@ struct BoardCanvas: View {
                 Text(hardware?.name ?? monitor.device).fontWeight(.medium).lineLimit(1)
                 Spacer()
                 Button { model.removeMonitor(d, m) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help("移除这个监听")
+                    .buttonStyle(.borderless).help("Remove this monitor")
             }
             .padding(.horizontal, 12)
             LinkStatus(meters: model.meters,
@@ -295,7 +295,7 @@ struct BoardCanvas: View {
                     PortDot(port: .monitor(m, ch), color: monitorColor,
                             connected: monitor.wires.contains { $0.to == ch })
                         .offset(x: -6)
-                    Text("输出 \(ch)").font(.callout).foregroundStyle(.secondary)
+                    Text("Output \(ch)").font(.callout).foregroundStyle(.secondary)
                     Spacer()
                 }
             }

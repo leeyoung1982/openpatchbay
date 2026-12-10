@@ -4,6 +4,15 @@
 <dict>
     <key>CFBundleIdentifier</key>
     <string>local.patchbay.app</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>ja</string>
+    </array>
     <key>CFBundleName</key>
     <string>Patchbay</string>
     <key>CFBundleExecutable</key>

@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "Patchbay 會把你選擇的 App 的聲音送進虛擬音訊裝置。";
+"NSMicrophoneUsageDescription" = "Patchbay 會把你選擇的音訊輸入送進虛擬音訊裝置。";

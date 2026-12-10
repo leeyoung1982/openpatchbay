@@ -79,7 +79,7 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("打开 Patchbay 窗口") {
+        Button("Open Patchbay Window") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -90,8 +90,8 @@ struct MenuContent: View {
                 set: { model.config.devices[d].enabled = $0; model.commit() }))
         }
         Divider()
-        Toggle("登录时启动", isOn: Binding(
+        Toggle("Launch at Login", isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-        Button("退出 Patchbay（停止所有接线）") { NSApp.terminate(nil) }
+        Button("Quit Patchbay (stops all wiring)") { NSApp.terminate(nil) }
     }
 }

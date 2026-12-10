@@ -1,9 +1,56 @@
 import CoreAudio
 import Foundation
 
+/// Text whose wording and inserted values are kept apart: logs print it in
+/// English, the app looks the wording up in its string tables.
+public struct Message: ExpressibleByStringInterpolation, Equatable, CustomStringConvertible {
+    /// The English wording, with `%@` where each value goes.
+    public var format: String
+    public var arguments: [String]
+
+    public struct StringInterpolation: StringInterpolationProtocol {
+        var format = ""
+        var arguments: [String] = []
+
+        public init(literalCapacity: Int, interpolationCount: Int) {}
+
+        public mutating func appendLiteral(_ literal: String) {
+            format += literal.replacingOccurrences(of: "%", with: "%%")
+        }
+
+        public mutating func appendInterpolation<T>(_ value: T) {
+            format += "%@"
+            arguments.append("\(value)")
+        }
+    }
+
+    public init(stringLiteral value: String) {
+        format = value.replacingOccurrences(of: "%", with: "%%")
+        arguments = []
+    }
+
+    public init(stringInterpolation: StringInterpolation) {
+        format = stringInterpolation.format
+        arguments = stringInterpolation.arguments
+    }
+
+    /// Text that has no translation, such as a system error.
+    public init(verbatim text: String) {
+        format = "%@"
+        arguments = [text]
+    }
+
+    public var description: String { String(format: format, arguments: arguments) }
+
+    public func localized(in bundle: Bundle = .main) -> String {
+        String(format: bundle.localizedString(forKey: format, value: format, table: nil), arguments: arguments)
+    }
+}
+
 public struct AudioError: Error, CustomStringConvertible {
-    public let description: String
-    public init(_ description: String) { self.description = description }
+    public let message: Message
+    public var description: String { message.description }
+    public init(_ message: Message) { self.message = message }
 }
 
 func check(_ status: OSStatus, _ what: String) throws {
@@ -120,7 +167,7 @@ public enum AudioHardware {
             throw AudioError("no audio device matches \"\(query)\"")
         }
         let names = (sameName.isEmpty ? matches : sameName).map { "\($0.name) [\($0.uid)]" }
-        throw AudioError("\"\(query)\" matches several devices, use the UID: " + names.joined(separator: ", "))
+        throw AudioError("\"\(query)\" matches several devices, use the UID: \(names.joined(separator: ", "))")
     }
 }
 

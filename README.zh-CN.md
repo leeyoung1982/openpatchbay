@@ -26,6 +26,7 @@ macOS 虚拟音频接线工具，Butea Studio 出品：把硬件通道和单个 
 - Pass-Thru：App 把虚拟设备选作输出，其他 App 从它的输入读到同样的声音，Patchbay 没运行时也有效。
 - 菜单栏应用加接线窗口，改动即时生效，没改动的连线不中断。
 - 设备拔插、采样率变化、被捕获的 App 退出重开后自动恢复。
+- 界面有英文、简体中文、繁体中文、日文，跟随系统语言（或系统设置里为这个 App 单独指定的语言）。日志文件始终是英文。要加一种语言：复制 `engine/Resources/en.lproj`，翻译等号右边的文字，再在 `engine/Info.plist` 里登记。
 
 设计说明和各阶段计划在 [docs/development](docs/development)。
 

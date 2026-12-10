@@ -28,6 +28,7 @@ Typical use: take input 1 of a 16-input USB interface, present it as a stereo "m
 - Pass-Thru: an app that plays into a virtual device is heard by apps that read from it, even when Patchbay is not running.
 - A menu bar app with a wiring window; changes apply immediately and unchanged wires keep playing.
 - Recovers by itself when a device is unplugged, a sample rate changes, or a captured app quits and relaunches.
+- Interface in English, Simplified Chinese, Traditional Chinese and Japanese, following the system language (or the language set for the app in System Settings). The log file is always English. To add a language, copy `engine/Resources/en.lproj`, translate the right-hand sides, and list it in `engine/Info.plist`.
 
 ## Install
 

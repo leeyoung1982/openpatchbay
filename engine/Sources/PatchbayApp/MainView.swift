@@ -25,10 +25,10 @@ struct MainView: View {
                 Divider()
                 HStack {
                     Button { model.addDevice() } label: { Image(systemName: "plus") }
-                        .help("新建虚拟设备")
+                        .help("New virtual device")
                     Button { deleting = model.selection } label: { Image(systemName: "minus") }
                         .disabled(model.deviceIndex == nil)
-                        .help("删除选中的虚拟设备")
+                        .help("Delete the selected virtual device")
                     Spacer()
                 }
                 .buttonStyle(.borderless)
@@ -46,22 +46,22 @@ struct MainView: View {
                 if let d = model.deviceIndex {
                     BoardView(d: d).id(model.config.devices[d].uid)
                 } else {
-                    Text("点左下角的 + 新建一个虚拟设备")
+                    Text("Click + at the bottom left to create a virtual device")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
         .confirmationDialog(
-            "删除“\(model.config.devices.first { $0.uid == deleting }?.name ?? "")”？",
+            "Delete “\(model.config.devices.first { $0.uid == deleting }?.name ?? "")”?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
         ) {
-            Button("删除", role: .destructive) {
+            Button("Delete", role: .destructive) {
                 if let deleting { model.removeDevice(uid: deleting) }
                 deleting = nil
             }
         } message: {
-            Text("正在使用它的 App 会失去这个设备。")
+            Text("Apps using it will lose this device.")
         }
     }
 }
@@ -92,7 +92,7 @@ struct LinkStatus: View {
             .frame(height: 4)
         }
         if enabled, let problem = status?.problem {
-            Text(problem).font(.caption2).foregroundStyle(.orange)
+            Text(problem.localized()).font(.caption2).foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
         }
         }

@@ -26,7 +26,7 @@ public final class Route {
     public let meter = LevelMeter()
 
     /// Called once, off the realtime thread, when the route stops because a device went away.
-    public var onStopped: ((String) -> Void)?
+    public var onStopped: ((Message) -> Void)?
 
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var tapID = AudioObjectID(kAudioObjectUnknown)
@@ -98,8 +98,8 @@ public final class Route {
             throw AudioError("\(source.name) has no inputs")
         }
         guard source.sampleRate == dest.sampleRate else {
-            throw AudioError("\(source.name) runs at \(Int(source.sampleRate)) Hz but "
-                + "\(dest.name) is \(Int(dest.sampleRate)) Hz")
+            throw AudioError(
+                "\(source.name) runs at \(Int(source.sampleRate)) Hz but \(dest.name) is \(Int(dest.sampleRate)) Hz")
         }
         let matrix = try MixMatrix(
             sourceChannels: source.inputChannels, destChannels: dest.outputChannels, wires: wires)
@@ -140,8 +140,8 @@ public final class Route {
         try check(AudioObjectGetPropertyData(tapID, &addr, 0, nil, &size, &format),
                   "reading the audio format of \(name)")
         guard format.mSampleRate == dest.sampleRate else {
-            throw AudioError("\(name) plays at \(Int(format.mSampleRate)) Hz but "
-                + "\(dest.name) is \(Int(dest.sampleRate)) Hz")
+            throw AudioError(
+                "\(name) plays at \(Int(format.mSampleRate)) Hz but \(dest.name) is \(Int(dest.sampleRate)) Hz")
         }
         let channels = Int(format.mChannelsPerFrame)
         let matrix = try MixMatrix(
@@ -231,7 +231,7 @@ public final class Route {
         try io?.start()
     }
 
-    private func watch(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, reason: String) {
+    private func watch(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, reason: Message) {
         var addr = AudioHardware.address(selector)
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             guard let self, !self.stopped else { return }

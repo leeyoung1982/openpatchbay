@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "Patchbay は、選択したアプリケーションの音を仮想オーディオデバイスに送ります。";
+"NSMicrophoneUsageDescription" = "Patchbay は、選択したオーディオ入力を仮想オーディオデバイスに送ります。";

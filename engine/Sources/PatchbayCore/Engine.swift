@@ -20,7 +20,7 @@ public final class Engine {
 
     public struct Status {
         /// Why the link is not running; nil while it runs.
-        public var problem: String?
+        public var problem: Message?
         /// Peak level sent since the last snapshot.
         public var peak: Float
     }
@@ -36,8 +36,8 @@ public final class Engine {
     private let lock = NSLock()
     // Guarded by `lock`.
     private var routes: [Link: Route] = [:]
-    private var problems: [Link: String] = [:]
-    private var syncProblem: String?
+    private var problems: [Link: Message] = [:]
+    private var syncProblem: Message?
     // Only touched on `queue`.
     private var definitions: [Link: Definition] = [:]
     private var devices: [DeviceConfig] = []
@@ -89,7 +89,7 @@ public final class Engine {
     }
 
     /// The state of every link that has been tried so far.
-    public func snapshot() -> (links: [Link: Status], problem: String?) {
+    public func snapshot() -> (links: [Link: Status], problem: Message?) {
         lock.lock()
         defer { lock.unlock() }
         var out: [Link: Status] = [:]
@@ -130,14 +130,18 @@ public final class Engine {
                 needsSync = false
                 setSyncProblem(nil)
             } catch {
-                setSyncProblem("\(error)")
+                setSyncProblem(Self.message(error))
                 return
             }
         }
         for link in missing { start(link) }
     }
 
-    private func setSyncProblem(_ problem: String?) {
+    private static func message(_ error: Error) -> Message {
+        (error as? AudioError)?.message ?? Message(verbatim: "\(error)")
+    }
+
+    private func setSyncProblem(_ problem: Message?) {
         lock.lock()
         let changed = syncProblem != problem
         syncProblem = problem
@@ -240,7 +244,7 @@ public final class Engine {
             log(started)
         } catch {
             tapped[link] = nil
-            let problem = "\(error)"
+            let problem = Self.message(error)
             lock.lock()
             let changed = problems[link] != problem
             problems[link] = problem

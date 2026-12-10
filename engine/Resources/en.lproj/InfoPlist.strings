@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "Patchbay sends the sound of the apps you choose into virtual audio devices.";
+"NSMicrophoneUsageDescription" = "Patchbay sends the audio inputs you choose into virtual audio devices.";
