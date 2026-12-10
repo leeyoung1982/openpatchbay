@@ -78,9 +78,21 @@ public final class Route {
         teardown()
     }
 
+    private static var lastRateChange: [String: Date] = [:]
+
     private func startDevice(uid: String, dest: AudioDeviceInfo) throws {
-        guard let source = try AudioHardware.device(uid: uid) else {
+        guard var source = try AudioHardware.device(uid: uid) else {
             throw AudioError("source device \(uid) is not connected")
+        }
+        // A hardware input feeding a Patchbay device is put at that device's rate
+        // (an interface can come back from a reconnect at another one). At most
+        // once in 30 seconds, so as not to fight whatever else sets its rate.
+        if !clockIsDest, source.sampleRate != dest.sampleRate,
+           Route.lastRateChange[uid].map({ Date().timeIntervalSince($0) > 30 }) ?? true {
+            Route.lastRateChange[uid] = Date()
+            if AudioHardware.setSampleRate(source.id, dest.sampleRate) {
+                source = try AudioHardware.device(uid: uid) ?? source
+            }
         }
         guard source.inputChannels > 0 else {
             throw AudioError("\(source.name) has no inputs")

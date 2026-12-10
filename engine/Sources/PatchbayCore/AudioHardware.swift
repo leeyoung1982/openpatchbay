@@ -75,6 +75,20 @@ public enum AudioHardware {
         return rate
     }
 
+    /// Asks a device to run at `rate` and waits for it to get there. False when
+    /// the device refuses, or something else puts the rate back.
+    static func setSampleRate(_ id: AudioObjectID, _ rate: Double) -> Bool {
+        var addr = address(kAudioDevicePropertyNominalSampleRate)
+        var wanted = rate
+        guard AudioObjectSetPropertyData(id, &addr, 0, nil, UInt32(MemoryLayout<Float64>.size), &wanted) == noErr
+        else { return false }
+        for _ in 0..<30 {
+            Thread.sleep(forTimeInterval: 0.1)
+            if (try? sampleRate(id)) == rate { return true }
+        }
+        return false
+    }
+
     static func info(_ id: AudioObjectID) throws -> AudioDeviceInfo {
         AudioDeviceInfo(
             id: id,

@@ -203,7 +203,7 @@ public final class Engine {
                     let found = try AudioHardware.find(query)
                     route = Route(source: .device(uid: found.uid), destUID: device.uid, wires: wires)
                     name = "\(found.name) -> \(device.name)"
-                    started = "routing \(name) at \(Int(found.sampleRate)) Hz, \(wires.count) wire(s)"
+                    started = "routing \(name), \(wires.count) wire(s)"
                 } else {
                     let app = source.app ?? ""
                     let processes = try AudioHardware.processObjects(bundleID: app)
