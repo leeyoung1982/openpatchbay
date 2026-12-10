@@ -38,6 +38,9 @@ final class AppModel: ObservableObject {
     @Published var message: String?
     @Published var engineProblem: String?
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+    /// The language chosen for this app alone; nil follows the system.
+    @Published var language = (UserDefaults.standard
+        .persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?["AppleLanguages"] as? [String])?.first
 
     let meters = Meters()
     let engine = Engine()
@@ -254,6 +257,16 @@ final class AppModel: ObservableObject {
         }
         selectedWire = nil
         commit()
+    }
+
+    /// macOS reads this when the app starts, so the change shows after a restart.
+    func setLanguage(_ code: String?) {
+        if let code {
+            UserDefaults.standard.set([code], forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        }
+        language = code
     }
 
     func setLaunchAtLogin(_ on: Bool) {

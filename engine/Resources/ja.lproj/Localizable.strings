@@ -1,6 +1,8 @@
 /* Interface */
 "Open Patchbay Window" = "Patchbay ウインドウを開く";
 "Launch at Login" = "ログイン時に起動";
+"Language (applies after restart)" = "言語（再起動後に反映）";
+"Follow System" = "システムに従う";
 "Quit Patchbay (stops all wiring)" = "Patchbay を終了（すべての接続を停止）";
 "New virtual device" = "仮想デバイスを新規作成";
 "Delete the selected virtual device" = "選択した仮想デバイスを削除";

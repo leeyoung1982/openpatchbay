@@ -1,6 +1,8 @@
 /* Interface */
 "Open Patchbay Window" = "打开 Patchbay 窗口";
 "Launch at Login" = "登录时启动";
+"Language (applies after restart)" = "语言（重启后生效）";
+"Follow System" = "跟随系统";
 "Quit Patchbay (stops all wiring)" = "退出 Patchbay（停止所有接线）";
 "New virtual device" = "新建虚拟设备";
 "Delete the selected virtual device" = "删除选中的虚拟设备";

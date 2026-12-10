@@ -90,6 +90,14 @@ struct MenuContent: View {
                 set: { model.config.devices[d].enabled = $0; model.commit() }))
         }
         Divider()
+        Picker("Language (applies after restart)", selection: Binding(
+            get: { model.language }, set: { model.setLanguage($0) })) {
+            Text("Follow System").tag(String?.none)
+            Text(verbatim: "English").tag(String?.some("en"))
+            Text(verbatim: "简体中文").tag(String?.some("zh-Hans"))
+            Text(verbatim: "繁體中文").tag(String?.some("zh-Hant"))
+            Text(verbatim: "日本語").tag(String?.some("ja"))
+        }
         Toggle("Launch at Login", isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
         Button("Quit Patchbay (stops all wiring)") { NSApp.terminate(nil) }

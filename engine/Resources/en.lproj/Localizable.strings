@@ -1,6 +1,8 @@
 /* Interface */
 "Open Patchbay Window" = "Open Patchbay Window";
 "Launch at Login" = "Launch at Login";
+"Language (applies after restart)" = "Language (applies after restart)";
+"Follow System" = "Follow System";
 "Quit Patchbay (stops all wiring)" = "Quit Patchbay (stops all wiring)";
 "New virtual device" = "New virtual device";
 "Delete the selected virtual device" = "Delete the selected virtual device";
