@@ -220,6 +220,16 @@ struct BoardCanvas: View {
                     get: { device.channels }, set: { model.setChannels(d, $0) }), in: 1...16)
                     .font(.callout)
                     .padding(.horizontal, 12)
+                Picker("采样率", selection: Binding(
+                    get: { device.sampleRate }, set: { model.setSampleRate(d, $0) })) {
+                    Text("跟随音源").tag(Int?.none)
+                    ForEach(VirtualDevice.supportedSampleRates, id: \.self) { rate in
+                        Text(rate % 1000 == 0 ? "\(rate / 1000) kHz" : "\(Double(rate) / 1000, specifier: "%.1f") kHz")
+                            .tag(Int?.some(rate))
+                    }
+                }
+                .font(.callout)
+                .padding(.horizontal, 12)
                 ForEach(1...device.channels, id: \.self) { ch in
                     HStack {
                         PortDot(port: .deviceIn(ch), color: .primary,

@@ -18,6 +18,20 @@ final class ConfigTests: XCTestCase {
         try config.validate()
     }
 
+    func testFixedSampleRate() throws {
+        let config = try decode("""
+        {"devices":[{"uid":"a","name":"A","sampleRate":48000},{"uid":"b","name":"B"}]}
+        """)
+        XCTAssertEqual(config.devices[0].sampleRate, 48000)
+        XCTAssertNil(config.devices[1].sampleRate)
+        try config.validate()
+        let back = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(back, config)
+        XCTAssertThrowsError(try decode("""
+        {"devices":[{"uid":"a","name":"A","sampleRate":88200}]}
+        """).validate())
+    }
+
     func testZeroDBIsUnityGain() {
         XCTAssertEqual(WireConfig(from: 1, to: 2, gainDB: 0).wire,
                        Wire(sourceChannel: 0, destChannel: 1, gain: 1))

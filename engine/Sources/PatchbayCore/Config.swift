@@ -81,10 +81,13 @@ public struct DeviceConfig: Codable, Equatable {
     public var monitors: [MonitorConfig]
     /// A disabled device is not created and none of its wiring runs.
     public var enabled: Bool
+    /// A fixed sample rate in Hz. Without one the device follows its first source.
+    public var sampleRate: Int?
 
     public init(uid: String, name: String, channels: Int = 2, sources: [SourceConfig] = [],
-                monitors: [MonitorConfig] = [], enabled: Bool = true) {
+                monitors: [MonitorConfig] = [], enabled: Bool = true, sampleRate: Int? = nil) {
         self.enabled = enabled
+        self.sampleRate = sampleRate
         self.uid = uid
         self.name = name
         self.channels = channels
@@ -100,6 +103,7 @@ public struct DeviceConfig: Codable, Equatable {
         sources = try c.decodeIfPresent([SourceConfig].self, forKey: .sources) ?? []
         monitors = try c.decodeIfPresent([MonitorConfig].self, forKey: .monitors) ?? []
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        sampleRate = try c.decodeIfPresent(Int.self, forKey: .sampleRate)
     }
 }
 
@@ -171,7 +175,8 @@ public struct Config: Codable, Equatable {
             throw AudioError("two devices in the config share the same UID")
         }
         for device in devices {
-            try VirtualDevice(uid: device.uid, name: device.name, channels: device.channels).validate()
+            try VirtualDevice(uid: device.uid, name: device.name, channels: device.channels,
+                              sampleRate: device.sampleRate ?? 48000).validate()
             for source in device.sources {
                 let named = [source.device, source.app].compactMap { $0 }
                 if named.count != 1 || named[0].isEmpty {

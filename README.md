@@ -135,6 +135,7 @@ The app stores everything in `~/Library/Application Support/Patchbay/config.json
 - In `monitors`, `from` is a channel of the virtual device and `to` a channel of the hardware output.
 - `"enabled": false` keeps a device from being created.
 - A virtual device runs at the sample rate of its first source (44100, 48000 or 96000 Hz); an app source counts as the default output device's rate; a device without sources follows its first monitor. Hardware at a different rate is reported and waited for, never pitch-shifted.
+- `sampleRate` on a device (44100, 48000 or 96000; "采样率" in the app) fixes its rate instead: the device no longer follows anything and is not recreated when a source changes rate. A hardware input feeding it is set to that rate. An app playing at another rate is reported and waited for.
 - The config is the complete device list: virtual devices not in it are removed.
 
 ## Command-line tool

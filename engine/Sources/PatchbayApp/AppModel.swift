@@ -163,6 +163,11 @@ final class AppModel: ObservableObject {
         commit()
     }
 
+    func setSampleRate(_ d: Int, _ rate: Int?) {
+        config.devices[d].sampleRate = rate
+        commit()
+    }
+
     func setChannels(_ d: Int, _ channels: Int) {
         config.devices[d].channels = channels
         for s in config.devices[d].sources.indices {

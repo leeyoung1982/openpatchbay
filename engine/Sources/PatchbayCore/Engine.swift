@@ -145,12 +145,16 @@ public final class Engine {
         if changed, let problem { log("waiting: \(problem)") }
     }
 
-    /// Makes the driver's device list match the config. A device follows the sample
-    /// rate of its first connected source, or without sources its first connected
-    /// monitor; otherwise it keeps the rate it has.
+    /// Makes the driver's device list match the config. A device runs at its fixed
+    /// sample rate if the config gives one. Otherwise it follows the rate of its
+    /// first connected source, or without sources its first connected monitor, and
+    /// failing that keeps the rate it has.
     private func syncDevices() throws {
         let existing = try DriverControl.devices()
         let wanted = devices.map { device -> VirtualDevice in
+            if let fixed = device.sampleRate {
+                return VirtualDevice(uid: device.uid, name: device.name, channels: device.channels, sampleRate: fixed)
+            }
             var rate = existing.first { $0.uid == device.uid }?.sampleRate ?? 48000
             let rates = device.sources.isEmpty
                 ? device.monitors.map { try? AudioHardware.find($0.device).sampleRate }
