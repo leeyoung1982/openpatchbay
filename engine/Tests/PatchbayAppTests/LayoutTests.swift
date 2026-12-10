@@ -41,4 +41,26 @@ final class LayoutTests: XCTestCase {
         XCTAssertNotNil(ImageRenderer(content: BoardCanvas(d: 0).environmentObject(model)).nsImage)
         XCTAssertNotNil(ImageRenderer(content: BoardView(d: 0).environmentObject(model)).nsImage)
     }
+
+    /// Every template is a config the engine accepts, with or without a microphone.
+    func testTemplatesAreValid() throws {
+        for template in DeviceTemplate.allCases {
+            for microphone in ["Built-in Microphone", nil] {
+                let device = template.device(uid: "local.patchbay.device.t", name: "T", microphone: microphone)
+                XCTAssertNoThrow(try Config(devices: [device]).validate(), "\(template)")
+                XCTAssertEqual(device.sources.contains { $0.device != nil }, microphone != nil && template != .blank)
+            }
+        }
+        XCTAssertEqual(DeviceTemplate.recordingBus.device(uid: "u", name: "T", microphone: nil).channels, 4)
+    }
+
+    func testTemplateNamesStayUnique() throws {
+        let path = NSTemporaryDirectory() + "patchbay-layout-\(UUID().uuidString)/config.json"
+        try Config(devices: []).save(path)
+        let model = AppModel(path: path, live: false)
+        model.addDevice(.callMicrophone)
+        model.addDevice(.callMicrophone)
+        XCTAssertEqual(Set(model.config.devices.map(\.name)).count, 2)
+        XCTAssertEqual(Set(model.config.devices.map(\.uid)).count, 2)
+    }
 }

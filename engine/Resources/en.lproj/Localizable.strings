@@ -8,6 +8,10 @@
 "Later" = "Later";
 "Follow System" = "Follow System";
 "Quit OpenPatchbay (stops all wiring)" = "Quit OpenPatchbay (stops all wiring)";
+"Blank Device" = "Blank Device";
+"Call Microphone" = "Call Microphone";
+"Microphone + Music" = "Microphone + Music";
+"Call Recording Bus" = "Call Recording Bus";
 "New virtual device" = "New virtual device";
 "Delete the selected virtual device" = "Delete the selected virtual device";
 "Click + at the bottom left to create a virtual device" = "Click + at the bottom left to create a virtual device";

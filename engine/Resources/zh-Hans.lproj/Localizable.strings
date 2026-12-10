@@ -8,6 +8,10 @@
 "Later" = "稍后";
 "Follow System" = "跟随系统";
 "Quit OpenPatchbay (stops all wiring)" = "退出 OpenPatchbay（停止所有接线）";
+"Blank Device" = "空白设备";
+"Call Microphone" = "通话话筒";
+"Microphone + Music" = "话筒加音乐";
+"Call Recording Bus" = "通话录音总线";
 "New virtual device" = "新建虚拟设备";
 "Delete the selected virtual device" = "删除选中的虚拟设备";
 "Click + at the bottom left to create a virtual device" = "点左下角的 + 新建一个虚拟设备";

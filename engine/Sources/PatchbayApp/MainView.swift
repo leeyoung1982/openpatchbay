@@ -24,8 +24,17 @@ struct MainView: View {
                 .onChange(of: model.selection) { model.selectedWire = nil }
                 Divider()
                 HStack {
-                    Button { model.addDevice() } label: { Image(systemName: "plus") }
-                        .help("New virtual device")
+                    Menu {
+                        Button(DeviceTemplate.blank.title) { model.addDevice(.blank) }
+                        Divider()
+                        ForEach(DeviceTemplate.allCases.filter { $0 != .blank }, id: \.self) { template in
+                            Button(template.title) { model.addDevice(template) }
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help("New virtual device")
                     Button { deleting = model.selection } label: { Image(systemName: "minus") }
                         .disabled(model.deviceIndex == nil)
                         .help("Delete the selected virtual device")

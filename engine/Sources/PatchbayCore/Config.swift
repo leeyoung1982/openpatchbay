@@ -127,7 +127,7 @@ public struct Config: Codable, Equatable {
           "channels": 2,
           "sources": [
             {
-              "device": "SSL 12",
+              "device": "USB Audio Interface",
               "wires": [
                 { "from": 1, "to": 1 },
                 { "from": 1, "to": 2, "gainDB": -3 }

@@ -11,6 +11,38 @@ struct HardwareDevice: Equatable, Identifiable {
     var id: String { uid }
 }
 
+/// What the + button can create.
+enum DeviceTemplate: CaseIterable {
+    case blank, callMicrophone, microphoneAndMusic, recordingBus
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .blank: "Blank Device"
+        case .callMicrophone: "Call Microphone"
+        case .microphoneAndMusic: "Microphone + Music"
+        case .recordingBus: "Call Recording Bus"
+        }
+    }
+
+    /// `microphone` is how the config refers to the input to use, if the Mac has one.
+    func device(uid: String, name: String, microphone: String?) -> DeviceConfig {
+        let mic = microphone.map { SourceConfig(device: $0, wires: [WireConfig(from: 1, to: 1), WireConfig(from: 1, to: 2)]) }
+        switch self {
+        case .blank:
+            return DeviceConfig(uid: uid, name: name)
+        case .callMicrophone:
+            return DeviceConfig(uid: uid, name: name, channels: 2, sources: [mic].compactMap { $0 })
+        case .microphoneAndMusic:
+            let music = SourceConfig(app: "com.apple.Music", wires: [
+                WireConfig(from: 1, to: 1, gainDB: -12), WireConfig(from: 2, to: 2, gainDB: -12)])
+            return DeviceConfig(uid: uid, name: name, channels: 2, sources: [mic, music].compactMap { $0 })
+        case .recordingBus:
+            // Channels 3-4 are for the app whose sound is recorded; the user adds it.
+            return DeviceConfig(uid: uid, name: name, channels: 4, sources: [mic].compactMap { $0 })
+        }
+    }
+}
+
 struct AppChoice: Equatable, Identifiable {
     var bundleID: String
     var name: String
@@ -34,6 +66,7 @@ final class AppModel: ObservableObject {
     @Published var selection: String?
     @Published var selectedWire: WireRef?
     @Published var hardware: [HardwareDevice] = []
+    private var defaultInput: String?
     @Published var apps: [AppChoice] = []
     @Published var message: String?
     @Published var engineProblem: String?
@@ -105,8 +138,10 @@ final class AppModel: ObservableObject {
                 .filter { !$0.uid.hasPrefix("local.patchbay.") }
                 .map { HardwareDevice(uid: $0.uid, name: $0.name, inputs: $0.inputChannels, outputs: $0.outputChannels) }
                 .sorted { $0.name < $1.name }
+            let defaultInput = AudioHardware.defaultInputUID()
             DispatchQueue.main.async {
                 if self.hardware != found { self.hardware = found }
+                self.defaultInput = defaultInput
             }
         }
         let running = NSWorkspace.shared.runningApplications
@@ -143,11 +178,19 @@ final class AppModel: ObservableObject {
 
     // MARK: Editing
 
-    func addDevice() {
+    func addDevice(_ template: DeviceTemplate = .blank) {
         var number = config.devices.count + 1
         while config.devices.contains(where: { $0.name == String(localized: "Virtual Device \(number)") }) { number += 1 }
-        let device = DeviceConfig(uid: "local.patchbay.device." + UUID().uuidString.lowercased(),
-                                  name: String(localized: "Virtual Device \(number)"))
+        var name = template == .blank ? String(localized: "Virtual Device \(number)") : String(localized: template.title)
+        var copy = 2
+        while config.devices.contains(where: { $0.name == name }) {
+            name = "\(String(localized: template.title)) \(copy)"
+            copy += 1
+        }
+        // The default input, or failing that any hardware input.
+        let microphone = hardware.first { $0.uid == defaultInput && $0.inputs > 0 } ?? hardware.first { $0.inputs > 0 }
+        let device = template.device(uid: "local.patchbay.device." + UUID().uuidString.lowercased(),
+                                     name: name, microphone: microphone.map { reference($0) })
         config.devices.append(device)
         selection = device.uid
         selectedWire = nil

@@ -8,6 +8,10 @@
 "Later" = "あとで";
 "Follow System" = "システムに従う";
 "Quit OpenPatchbay (stops all wiring)" = "OpenPatchbay を終了（すべての接続を停止）";
+"Blank Device" = "空のデバイス";
+"Call Microphone" = "通話用マイク";
+"Microphone + Music" = "マイク＋ミュージック";
+"Call Recording Bus" = "通話録音バス";
 "New virtual device" = "仮想デバイスを新規作成";
 "Delete the selected virtual device" = "選択した仮想デバイスを削除";
 "Click + at the bottom left to create a virtual device" = "左下の + をクリックして仮想デバイスを作成します";

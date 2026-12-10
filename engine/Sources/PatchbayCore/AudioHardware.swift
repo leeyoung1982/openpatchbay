@@ -210,6 +210,15 @@ extension AudioHardware {
         processBundleID == app || processBundleID.hasPrefix(app + ".")
     }
 
+    public static func defaultInputUID() -> String? {
+        var addr = address(kAudioHardwarePropertyDefaultInputDevice)
+        var id = AudioObjectID(0)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr
+        else { return nil }
+        return try? string(id, kAudioDevicePropertyDeviceUID)
+    }
+
     public static func defaultOutputSampleRate() throws -> Double {
         var addr = address(kAudioHardwarePropertyDefaultOutputDevice)
         var id = AudioObjectID(kAudioObjectUnknown)
