@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds build/driver/Patchbay.driver (ad-hoc signed), the driver unit tests,
-# the engine command-line tool, and build/app.noindex/Patchbay.app (the app with the engine inside).
+# the engine command-line tool, and build/app.noindex/OpenPatchbay.app (the app with the engine inside).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,7 +29,7 @@ swift build --package-path engine -c release 2>&1 | tail -3
 # macOS only grants app-audio capture to something with its own identity and
 # usage descriptions, not to a bare command-line tool.
 # In a .noindex folder so Spotlight lists only the installed copy.
-app=build/app.noindex/Patchbay.app
+app=build/app.noindex/OpenPatchbay.app
 mkdir -p "${app}/Contents/MacOS"
 cp engine/Info.plist "${app}/Contents/Info.plist"
 cp engine/.build/release/PatchbayApp "${app}/Contents/MacOS/Patchbay"

@@ -1,4 +1,2 @@
-"CFBundleDisplayName" = "OpenPatchbay";
-"CFBundleName" = "OpenPatchbay";
 "NSAudioCaptureUsageDescription" = "OpenPatchbay sends the sound of the apps you choose into virtual audio devices.";
 "NSMicrophoneUsageDescription" = "OpenPatchbay sends the audio inputs you choose into virtual audio devices.";

@@ -5,7 +5,7 @@
 
 # OpenPatchbay
 
-OpenPatchbay 在 v0.6.0 及之前叫 Patchbay。驱动、应用包（`Patchbay.app`）、命令行工具和它使用的文件夹仍叫 Patchbay，已有的安装和设置不受影响。
+OpenPatchbay 在 v0.6.0 及之前叫 Patchbay。驱动、命令行工具和它使用的文件夹仍叫 Patchbay，已有的设置不受影响。`install-app.sh` 会替换掉以前装在 `/Applications/Patchbay.app` 的旧应用。
 
 macOS 虚拟音频接线工具，Butea Studio 出品：把硬件通道和单个 App 的声音组合成可命名的虚拟设备，供会议软件、录音软件当作麦克风使用。
 
@@ -56,7 +56,7 @@ scripts/install-app.sh
 
 安装会重启系统音频服务，全机声音中断一两秒。音频卡住时：`sudo scripts/recover.sh`。
 
-彻底卸载：`sudo scripts/uninstall.sh`，删除 `/Applications/Patchbay.app` 和 `~/Library/Application Support/Patchbay`，如果建过签名钥匙串，在"钥匙串访问"里移除 `patchbay-signing`。
+彻底卸载：`sudo scripts/uninstall.sh`，删除 `/Applications/OpenPatchbay.app` 和 `~/Library/Application Support/Patchbay`，如果建过签名钥匙串，在"钥匙串访问"里移除 `patchbay-signing`。
 
 ## 配置
 
@@ -118,7 +118,7 @@ scripts/install-app.sh
 scripts/install-app.sh
 ```
 
-这会把 `build/app.noindex/Patchbay.app` 复制到"应用程序"文件夹并启动它，之后可以从 Mac 的 App 列表里打开；不需要密码，每次重新编译后再运行一次。只想临时运行可以直接 `open build/app.noindex/Patchbay.app`。
+这会把 `build/app.noindex/OpenPatchbay.app` 复制到"应用程序"文件夹并启动它，之后可以从 Mac 的 App 列表里打开；不需要密码，每次重新编译后再运行一次。只想临时运行可以直接 `open build/app.noindex/OpenPatchbay.app`。
 
 应用没有 Dock 图标，常驻菜单栏；关掉窗口后接线继续工作，从菜单栏图标可以重新打开窗口、开关各个设备、设置登录时启动或退出。
 

@@ -5,7 +5,7 @@
 
 # OpenPatchbay
 
-OpenPatchbay was called Patchbay until v0.6.0. The driver, the app bundle (`Patchbay.app`), the command-line tool and the folders it uses keep the name Patchbay, so existing installs and settings carry over.
+OpenPatchbay was called Patchbay until v0.6.0. The driver, the command-line tool and the folders it uses keep the name Patchbay, so existing settings carry over. `install-app.sh` replaces an app installed as `/Applications/Patchbay.app`.
 
 [中文说明](README.zh-CN.md)
 
@@ -53,13 +53,13 @@ scripts/install-app.sh
 ```
 
 - `signing-setup.sh` is optional but recommended, and needs no password. It creates a self-signed code-signing certificate in its own keychain under `~/Library/Application Support/Patchbay/signing/` and adds that keychain to your search list. `build.sh` then signs the app with it, so macOS keeps the permissions you granted across rebuilds. Without it the app is ad-hoc signed and macOS asks again after every build.
-- `build.sh` fetches [libASPL](https://github.com/gavv/libASPL) v3.1.2, builds the driver and its tests, the command-line tool and `build/app.noindex/Patchbay.app`.
+- `build.sh` fetches [libASPL](https://github.com/gavv/libASPL) v3.1.2, builds the driver and its tests, the command-line tool and `build/app.noindex/OpenPatchbay.app`.
 - `install.sh` copies the driver to `/Library/Audio/Plug-Ins/HAL/` and restarts the system audio service; all sound stops for a second or two.
 - `install-app.sh` copies the app to `/Applications` and starts it. Run it again after each rebuild.
 
 The first launch asks for microphone access, and for system audio recording when you first add an app as a source. Until such a dialog is answered, the wiring does not start and newly opened audio streams elsewhere on the Mac wait too, so answer it promptly.
 
-To remove everything: `sudo scripts/uninstall.sh`, delete `/Applications/Patchbay.app` and `~/Library/Application Support/Patchbay`, and remove the `patchbay-signing` keychain in Keychain Access if you created it.
+To remove everything: `sudo scripts/uninstall.sh`, delete `/Applications/OpenPatchbay.app` and `~/Library/Application Support/Patchbay`, and remove the `patchbay-signing` keychain in Keychain Access if you created it.
 
 ## Using the app
 

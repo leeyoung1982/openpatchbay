@@ -17,8 +17,6 @@
     <string>OpenPatchbay</string>
     <key>CFBundleDisplayName</key>
     <string>OpenPatchbay</string>
-    <key>LSHasLocalizedDisplayName</key>
-    <true/>
     <key>CFBundleExecutable</key>
     <string>Patchbay</string>
     <key>CFBundleIconFile</key>
