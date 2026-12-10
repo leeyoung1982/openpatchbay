@@ -31,4 +31,14 @@ final class LayoutTests: XCTestCase {
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out))
         }
     }
+
+    /// A board that is still on screen when its device is deleted must not crash.
+    func testBoardSurvivesDeletedDevice() throws {
+        let path = NSTemporaryDirectory() + "patchbay-layout-\(UUID().uuidString)/config.json"
+        try Config(devices: [DeviceConfig(uid: "a", name: "A", channels: 2)]).save(path)
+        let model = AppModel(path: path, live: false)
+        model.removeDevice(uid: "a")
+        XCTAssertNotNil(ImageRenderer(content: BoardCanvas(d: 0).environmentObject(model)).nsImage)
+        XCTAssertNotNil(ImageRenderer(content: BoardView(d: 0).environmentObject(model)).nsImage)
+    }
 }

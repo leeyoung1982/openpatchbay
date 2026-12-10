@@ -154,6 +154,12 @@ final class AppModel: ObservableObject {
         commit()
     }
 
+    /// The device a view is showing. SwiftUI can still ask a view about a
+    /// device for a moment after it was deleted; it then gets an empty one.
+    func device(_ d: Int) -> DeviceConfig {
+        config.devices.indices.contains(d) ? config.devices[d] : DeviceConfig(uid: "", name: "", channels: 1)
+    }
+
     func removeDevice(uid: String) {
         config.devices.removeAll { $0.uid == uid }
         if selection == uid { selection = config.devices.first?.uid }

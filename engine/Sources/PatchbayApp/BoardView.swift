@@ -50,7 +50,7 @@ struct BoardView: View {
     @EnvironmentObject var model: AppModel
     let d: Int
 
-    private var device: DeviceConfig { model.config.devices[d] }
+    private var device: DeviceConfig { model.device(d) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -115,7 +115,7 @@ struct BoardCanvas: View {
     @State private var name = ""
     @State private var drag: (from: Port, to: CGPoint)?
 
-    private var device: DeviceConfig { model.config.devices[d] }
+    private var device: DeviceConfig { model.device(d) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 90) {
