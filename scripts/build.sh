@@ -21,6 +21,9 @@ build/driver/ring-buffer-test
 build/driver/device-list-test
 
 swift build --package-path engine -c release 2>&1 | tail -3
+# The build has reported success while leaving an old binary in place.
+stale="$(find engine/Sources -name '*.swift' -newer engine/.build/release/PatchbayApp | head -1)"
+[ -z "${stale}" ] || { echo "engine/.build/release/PatchbayApp is older than ${stale}; run the build again"; exit 1; }
 
 # macOS only grants app-audio capture to something with its own identity and
 # usage descriptions, not to a bare command-line tool.
