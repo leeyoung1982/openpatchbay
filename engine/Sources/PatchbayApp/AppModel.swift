@@ -265,14 +265,33 @@ final class AppModel: ObservableObject {
         commit()
     }
 
-    /// macOS reads this when the app starts, so the change shows after a restart.
+    /// macOS reads this when the app starts, so the change needs a restart; offers one.
     func setLanguage(_ code: String?) {
+        guard code != language else { return }
         if let code {
             UserDefaults.standard.set([code], forKey: "AppleLanguages")
         } else {
             UserDefaults.standard.removeObject(forKey: "AppleLanguages")
         }
         language = code
+        // After the menu that made the choice has closed.
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Restart Patchbay to change the language?")
+            alert.informativeText = String(localized: "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts.")
+            alert.addButton(withTitle: String(localized: "Restart Now"))
+            alert.addButton(withTitle: String(localized: "Later"))
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn { self.restart() }
+        }
+    }
+
+    private func restart() {
+        let again = Process()
+        again.executableURL = URL(fileURLWithPath: "/bin/sh")
+        again.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? again.run()
+        NSApp.terminate(nil)
     }
 
     func setLaunchAtLogin(_ on: Bool) {

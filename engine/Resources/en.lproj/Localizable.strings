@@ -1,7 +1,11 @@
 /* Interface */
 "Open Patchbay Window" = "Open Patchbay Window";
 "Launch at Login" = "Launch at Login";
-"Language (applies after restart)" = "Language (applies after restart)";
+"Language" = "Language";
+"Restart Patchbay to change the language?" = "Restart Patchbay to change the language?";
+"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts." = "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts.";
+"Restart Now" = "Restart Now";
+"Later" = "Later";
 "Follow System" = "Follow System";
 "Quit Patchbay (stops all wiring)" = "Quit Patchbay (stops all wiring)";
 "New virtual device" = "New virtual device";

@@ -30,6 +30,13 @@ struct MainView: View {
                         .disabled(model.deviceIndex == nil)
                         .help("Delete the selected virtual device")
                     Spacer()
+                    Menu {
+                        LanguagePicker().pickerStyle(.inline)
+                    } label: {
+                        Image(systemName: "globe")
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help("Language")
                 }
                 .buttonStyle(.borderless)
                 .padding(8)
