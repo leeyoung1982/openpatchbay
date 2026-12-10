@@ -14,7 +14,11 @@
         <string>ja</string>
     </array>
     <key>CFBundleName</key>
-    <string>Patchbay</string>
+    <string>OpenPatchbay</string>
+    <key>CFBundleDisplayName</key>
+    <string>OpenPatchbay</string>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
     <key>CFBundleExecutable</key>
     <string>Patchbay</string>
     <key>CFBundleIconFile</key>
@@ -32,8 +36,8 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Patchbay sends the sound of the apps you choose into virtual audio devices.</string>
+    <string>OpenPatchbay sends the sound of the apps you choose into virtual audio devices.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Patchbay sends the audio inputs you choose into virtual audio devices.</string>
+    <string>OpenPatchbay sends the audio inputs you choose into virtual audio devices.</string>
 </dict>
 </plist>

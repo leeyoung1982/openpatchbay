@@ -1,2 +1,4 @@
-"NSAudioCaptureUsageDescription" = "Patchbay は、選択したアプリケーションの音を仮想オーディオデバイスに送ります。";
-"NSMicrophoneUsageDescription" = "Patchbay は、選択したオーディオ入力を仮想オーディオデバイスに送ります。";
+"CFBundleDisplayName" = "OpenPatchbay";
+"CFBundleName" = "OpenPatchbay";
+"NSAudioCaptureUsageDescription" = "OpenPatchbay は、選択したアプリケーションの音を仮想オーディオデバイスに送ります。";
+"NSMicrophoneUsageDescription" = "OpenPatchbay は、選択したオーディオ入力を仮想オーディオデバイスに送ります。";

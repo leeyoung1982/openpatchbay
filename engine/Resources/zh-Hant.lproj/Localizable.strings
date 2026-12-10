@@ -1,13 +1,13 @@
 /* Interface */
-"Open Patchbay Window" = "打開 Patchbay 視窗";
+"Show Window" = "打開視窗";
 "Launch at Login" = "登入時啟動";
 "Language" = "語言";
-"Restart Patchbay to change the language?" = "要重新啟動 Patchbay 來更換語言嗎？";
-"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts." = "重新啟動期間所有接線會中斷幾秒。選「稍後」的話，下次啟動 Patchbay 時更換語言。";
+"Restart OpenPatchbay to change the language?" = "要重新啟動 OpenPatchbay 來更換語言嗎？";
+"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time OpenPatchbay starts." = "重新啟動期間所有接線會中斷幾秒。選「稍後」的話，下次啟動 OpenPatchbay 時更換語言。";
 "Restart Now" = "現在重新啟動";
 "Later" = "稍後";
 "Follow System" = "跟隨系統";
-"Quit Patchbay (stops all wiring)" = "結束 Patchbay（停止所有接線）";
+"Quit OpenPatchbay (stops all wiring)" = "結束 OpenPatchbay（停止所有接線）";
 "New virtual device" = "新增虛擬裝置";
 "Delete the selected virtual device" = "刪除所選的虛擬裝置";
 "Click + at the bottom left to create a virtual device" = "按左下角的 + 新增一個虛擬裝置";

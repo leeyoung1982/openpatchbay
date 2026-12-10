@@ -3,7 +3,9 @@
   <img alt="Butea Studio" src="docs/brand/butea-readme-banner-light.png" width="100%">
 </picture>
 
-# Patchbay
+# OpenPatchbay
+
+OpenPatchbay was called Patchbay until v0.6.0. The driver, the app bundle (`Patchbay.app`), the command-line tool and the folders it uses keep the name Patchbay, so existing installs and settings carry over.
 
 [中文说明](README.zh-CN.md)
 
@@ -25,7 +27,7 @@ Typical use: take input 1 of a 16-input USB interface, present it as a stereo "m
 - Sources: any channel of any hardware input; the sound of any running app, optionally silenced on the speakers while captured.
 - Wires from any source channel to any device channel, each with its own gain.
 - Monitors: send what reaches a virtual device to hardware outputs as well.
-- Pass-Thru: an app that plays into a virtual device is heard by apps that read from it, even when Patchbay is not running.
+- Pass-Thru: an app that plays into a virtual device is heard by apps that read from it, even when OpenPatchbay is not running.
 - A menu bar app with a wiring window; changes apply immediately and unchanged wires keep playing.
 - Recovers by itself when a device is unplugged, a sample rate changes, or a captured app quits and relaunches.
 - Interface in English, Simplified Chinese, Traditional Chinese and Japanese, following the system language (or the language set for the app in System Settings). The log file is always English. To add a language, copy `engine/Resources/en.lproj`, translate the right-hand sides, and list it in `engine/Info.plist`.
@@ -61,7 +63,7 @@ To remove everything: `sudo scripts/uninstall.sh`, delete `/Applications/Patchba
 
 ## Using the app
 
-Patchbay has no Dock icon. It lives in the menu bar; closing the window leaves the wiring running. The menu bar icon reopens the window, switches devices on and off, sets launch at login, and quits.
+OpenPatchbay has no Dock icon. It lives in the menu bar; closing the window leaves the wiring running. The menu bar icon reopens the window, switches devices on and off, sets launch at login, and quits.
 
 The window lists your virtual devices on the left. On the right is the wiring board for the selected device, in three columns: sources, the virtual device, monitors.
 
@@ -77,9 +79,9 @@ The log is at `~/Library/Logs/Patchbay/patchbay.log`.
 
 ## Recording a call: notes from use
 
-Setup these come from: a meeting app takes a Patchbay device as its microphone, and a DAW records the audio interface directly (the microphone input on one track, the interface's loopback of computer playback on another).
+Setup these come from: a meeting app takes an OpenPatchbay device as its microphone, and a DAW records the audio interface directly (the microphone input on one track, the interface's loopback of computer playback on another).
 
-- **Let the DAW use the interface, not a virtual device.** It then records every input and does not depend on Patchbay running.
+- **Let the DAW use the interface, not a virtual device.** It then records every input and does not depend on OpenPatchbay running.
 - **"They hear me fine" says nothing about your recorded level.** Meeting apps raise a quiet microphone automatically; the DAW records the raw preamp level. Set the preamp on the interface while watching the DAW's meter: speech peaking mostly around -18 dBFS, loudest moments under -6 dBFS. Control software for an interface usually changes only the monitor mix, not the recorded level.
 - **A voice with wide dynamics will still average low** at a safe peak level. Make up the difference when mixing rather than with more preamp gain.
 - **A digital loopback track needs no headroom.** It is a copy of what the apps played, so recording it lower gains nothing; turn it down in the mix. Samples at full scale in it usually left the app that way.
@@ -165,7 +167,7 @@ Design notes and per-phase plans are in [docs/development](docs/development) (mo
 
 ## Known limitations
 
-- The driver's control property does not check who is calling: any process running as you can add or remove Patchbay's virtual devices.
+- The driver's control property does not check who is calling: any process running as you can add or remove OpenPatchbay's virtual devices.
 - Renaming a device, changing its channel count, or a source changing sample rate recreates the device under the same UID. Apps using it may need to reselect it.
 - Changing a wire or its gain restarts that one source's route, with a short gap in its sound.
 - A hardware monitor must run at the virtual device's sample rate; there is no resampling.

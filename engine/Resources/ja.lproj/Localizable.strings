@@ -1,13 +1,13 @@
 /* Interface */
-"Open Patchbay Window" = "Patchbay ウインドウを開く";
+"Show Window" = "ウインドウを開く";
 "Launch at Login" = "ログイン時に起動";
 "Language" = "言語";
-"Restart Patchbay to change the language?" = "言語を変更するために Patchbay を再起動しますか？";
-"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts." = "再起動のあいだ、すべての接続が数秒間止まります。「あとで」を選ぶと、次に Patchbay を起動したときに言語が変わります。";
+"Restart OpenPatchbay to change the language?" = "言語を変更するために OpenPatchbay を再起動しますか？";
+"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time OpenPatchbay starts." = "再起動のあいだ、すべての接続が数秒間止まります。「あとで」を選ぶと、次に OpenPatchbay を起動したときに言語が変わります。";
 "Restart Now" = "今すぐ再起動";
 "Later" = "あとで";
 "Follow System" = "システムに従う";
-"Quit Patchbay (stops all wiring)" = "Patchbay を終了（すべての接続を停止）";
+"Quit OpenPatchbay (stops all wiring)" = "OpenPatchbay を終了（すべての接続を停止）";
 "New virtual device" = "仮想デバイスを新規作成";
 "Delete the selected virtual device" = "選択した仮想デバイスを削除";
 "Click + at the bottom left to create a virtual device" = "左下の + をクリックして仮想デバイスを作成します";

@@ -1,2 +1,4 @@
-"NSAudioCaptureUsageDescription" = "Patchbay sends the sound of the apps you choose into virtual audio devices.";
-"NSMicrophoneUsageDescription" = "Patchbay sends the audio inputs you choose into virtual audio devices.";
+"CFBundleDisplayName" = "OpenPatchbay";
+"CFBundleName" = "OpenPatchbay";
+"NSAudioCaptureUsageDescription" = "OpenPatchbay sends the sound of the apps you choose into virtual audio devices.";
+"NSMicrophoneUsageDescription" = "OpenPatchbay sends the audio inputs you choose into virtual audio devices.";

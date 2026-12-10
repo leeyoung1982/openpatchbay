@@ -1,13 +1,13 @@
 /* Interface */
-"Open Patchbay Window" = "Open Patchbay Window";
+"Show Window" = "Show Window";
 "Launch at Login" = "Launch at Login";
 "Language" = "Language";
-"Restart Patchbay to change the language?" = "Restart Patchbay to change the language?";
-"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts." = "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts.";
+"Restart OpenPatchbay to change the language?" = "Restart OpenPatchbay to change the language?";
+"All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time OpenPatchbay starts." = "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time OpenPatchbay starts.";
 "Restart Now" = "Restart Now";
 "Later" = "Later";
 "Follow System" = "Follow System";
-"Quit Patchbay (stops all wiring)" = "Quit Patchbay (stops all wiring)";
+"Quit OpenPatchbay (stops all wiring)" = "Quit OpenPatchbay (stops all wiring)";
 "New virtual device" = "New virtual device";
 "Delete the selected virtual device" = "Delete the selected virtual device";
 "Click + at the bottom left to create a virtual device" = "Click + at the bottom left to create a virtual device";

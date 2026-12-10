@@ -277,8 +277,8 @@ final class AppModel: ObservableObject {
         // After the menu that made the choice has closed.
         DispatchQueue.main.async {
             let alert = NSAlert()
-            alert.messageText = String(localized: "Restart Patchbay to change the language?")
-            alert.informativeText = String(localized: "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time Patchbay starts.")
+            alert.messageText = String(localized: "Restart OpenPatchbay to change the language?")
+            alert.informativeText = String(localized: "All wiring stops for a few seconds while it restarts. If you choose Later, the language changes the next time OpenPatchbay starts.")
             alert.addButton(withTitle: String(localized: "Restart Now"))
             alert.addButton(withTitle: String(localized: "Later"))
             NSApp.activate(ignoringOtherApps: true)

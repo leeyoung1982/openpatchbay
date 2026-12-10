@@ -49,7 +49,7 @@ struct PatchbayApp: App {
     }
 
     var body: some Scene {
-        Window("Patchbay", id: "main") {
+        Window("OpenPatchbay", id: "main") {
             MainView()
                 .environmentObject(model)
                 .onAppear {
@@ -94,7 +94,7 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Open Patchbay Window") {
+        Button("Show Window") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -108,6 +108,6 @@ struct MenuContent: View {
         LanguagePicker()
         Toggle("Launch at Login", isOn: Binding(
             get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-        Button("Quit Patchbay (stops all wiring)") { NSApp.terminate(nil) }
+        Button("Quit OpenPatchbay (stops all wiring)") { NSApp.terminate(nil) }
     }
 }
