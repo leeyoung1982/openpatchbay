@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Patchbay Master Icon">
+  <title>Patchbay Master Icon</title>
+  <defs>
+    <linearGradient id="pb-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#252A2D"/>
+      <stop offset="100%" stop-color="#16181A"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14" fill="url(#pb-bg)" stroke="#33393E" stroke-width="1.5"/>
+  <!-- Four symmetrical 6.35mm jacks -->
+  <g fill="none" stroke="#F3F0EA" stroke-width="3.2">
+    <circle cx="21" cy="21" r="6"/>
+    <circle cx="43" cy="21" r="6"/>
+    <circle cx="21" cy="43" r="6"/>
+    <circle cx="43" cy="43" r="6"/>
+  </g>
+  <!-- Unpatched inner jack sleeves -->
+  <circle cx="43" cy="21" r="2.2" fill="#40464B"/>
+  <circle cx="21" cy="43" r="2.2" fill="#40464B"/>
+  <!-- Dark isolation halo behind S-patch cable -->
+  <path d="M 21 21 C 21 34, 43 30, 43 43" fill="none" stroke="#1C2022" stroke-width="7.2" stroke-linecap="round"/>
+  <!-- Single Flame Spark: S-curved audio patch cable -->
+  <path d="M 21 21 C 21 34, 43 30, 43 43" fill="none" stroke="#FF5A05" stroke-width="3.8" stroke-linecap="round"/>
+  <circle cx="21" cy="21" r="3.4" fill="#FF5A05"/>
+  <circle cx="43" cy="43" r="3.4" fill="#FF5A05"/>
+</svg>
